@@ -70,7 +70,6 @@ async def test_chat_stream_uses_shared_reply_finalization(db_session: Session) -
                 db_session,
                 user.id,
                 "请直接回答：组合整体倾向减仓",
-                execution_preference="react",
             )
         ]
 

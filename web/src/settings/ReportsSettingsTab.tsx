@@ -2,20 +2,16 @@ import { useEffect, useState } from "react";
 import {
   api,
   type CompareTable,
-  type EventStudy,
-  type EventStudyBatch,
   type HypothesisVerify,
   type MemorySearchResult,
   type ReportPostHoc,
   type ResearchReportListItem,
   type ResearchTimeline,
-  type SignalBacktest,
 } from "../api";
 import { useI18n } from "../i18n";
 
 interface ReportsSettingsTabProps {
   reports: ResearchReportListItem[];
-  backtest: SignalBacktest | null;
   memoryQuery: string;
   memoryHits: MemorySearchResult | null;
   onMemoryQueryChange: (value: string) => void;
@@ -24,7 +20,6 @@ interface ReportsSettingsTabProps {
 
 export function ReportsSettingsTab({
   reports,
-  backtest,
   memoryQuery,
   memoryHits,
   onMemoryQueryChange,
@@ -39,8 +34,6 @@ export function ReportsSettingsTab({
   const [timeline, setTimeline] = useState<ResearchTimeline | "loading" | "error" | null>(null);
   const [compareSymbols, setCompareSymbols] = useState("600519,000858");
   const [compare, setCompare] = useState<CompareTable | "loading" | "error" | null>(null);
-  const [eventStudy, setEventStudy] = useState<EventStudy | "loading" | "error" | null>(null);
-  const [eventBatch, setEventBatch] = useState<EventStudyBatch | "loading" | "error" | null>(null);
   const [hypothesis, setHypothesis] = useState<HypothesisVerify | "loading" | "error" | null>(null);
   const [presets, setPresets] = useState<Record<string, string>>({});
   const [rule, setRule] = useState("momentum_positive");
@@ -84,31 +77,6 @@ export function ReportsSettingsTab({
       setCompare(await api.compareSymbols(symbols));
     } catch {
       setCompare("error");
-    }
-  }
-
-  async function runEventStudy() {
-    if (!/^\d{6}$/.test(toolSymbol)) return;
-    setEventStudy("loading");
-    try {
-      setEventStudy(await api.eventStudy(toolSymbol, "earnings"));
-    } catch {
-      setEventStudy("error");
-    }
-  }
-
-  async function runEventStudyBatch() {
-    const symbols = compareSymbols
-      .split(/[,，\s]+/)
-      .map((s) => s.trim())
-      .filter((s) => /^\d{6}$/.test(s))
-      .slice(0, 8);
-    if (!symbols.length) return;
-    setEventBatch("loading");
-    try {
-      setEventBatch(await api.eventStudyBatch(symbols, "earnings"));
-    } catch {
-      setEventBatch("error");
     }
   }
 
@@ -194,20 +162,6 @@ export function ReportsSettingsTab({
                     onClick={() => void loadPostHoc(r.id)}
                   >
                     {post === "loading" ? "…" : t("card.postHocBtn")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => api.downloadReportMarkdown(r.id)}
-                  >
-                    {t("settings.reportExport")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => api.downloadReportPdf(r.id)}
-                  >
-                    {t("settings.reportExportPdf")}
                   </button>
                 </div>
               </li>
@@ -298,61 +252,6 @@ export function ReportsSettingsTab({
         )
       ) : null}
 
-      <h4 className="settings-section-title">{t("settings.signalBacktest")}</h4>
-      <p className="settings-hint">{t("settings.signalBacktestHint")}</p>
-      {backtest?.sample_bias_note ? (
-        <p className="settings-muted">{backtest.sample_bias_note}</p>
-      ) : null}
-      {backtest && (backtest.unique_symbols != null || backtest.bias_sample_count != null) ? (
-        <p className="settings-muted">
-          {t("settings.signalBacktestMeta", {
-            symbols: String(backtest.unique_symbols ?? 0),
-            bias: String(backtest.bias_sample_count ?? 0),
-            tilt: String(backtest.factor_tilt_sample_count ?? 0),
-          })}
-        </p>
-      ) : null}
-      {backtest?.notes?.map((note) => (
-        <p className="settings-muted" key={note}>
-          {note}
-        </p>
-      ))}
-      {backtest && backtest.horizons.some((h) => h.sample_count > 0) ? (
-        <ul className="report-history-list">
-          {backtest.horizons.map((h) => (
-            <li key={h.days} className="settings-muted">
-              {t("settings.signalBacktestRow", {
-                days: String(h.days),
-                n: String(h.sample_count),
-                bull: h.bullish_avg_return_pct != null ? String(h.bullish_avg_return_pct) : "—",
-                bullMed:
-                  h.bullish_median_return_pct != null ? String(h.bullish_median_return_pct) : "—",
-                bear: h.bearish_avg_return_pct != null ? String(h.bearish_avg_return_pct) : "—",
-                bearMed:
-                  h.bearish_median_return_pct != null ? String(h.bearish_median_return_pct) : "—",
-                spread: h.spread_avg_return_pct != null ? String(h.spread_avg_return_pct) : "—",
-                bullHit:
-                  h.bullish_positive_rate_pct != null ? String(h.bullish_positive_rate_pct) : "—",
-                bearHit:
-                  h.bearish_negative_rate_pct != null ? String(h.bearish_negative_rate_pct) : "—",
-              })}
-              {(h.bias_bullish_avg_return_pct != null ||
-                h.factor_tilt_bullish_avg_return_pct != null) && (
-                <span>
-                  {" "}
-                  · bias {h.bias_bullish_avg_return_pct ?? "—"}/
-                  {h.bias_bearish_avg_return_pct ?? "—"} · tilt{" "}
-                  {h.factor_tilt_bullish_avg_return_pct ?? "—"}/
-                  {h.factor_tilt_bearish_avg_return_pct ?? "—"}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="settings-muted">{t("settings.signalBacktestEmpty")}</p>
-      )}
-
       <h4 className="settings-section-title">{t("settings.memorySearch")}</h4>
       <p className="settings-hint">{t("settings.memorySearchHint")}</p>
       <div className="settings-memory-row">
@@ -421,16 +320,6 @@ export function ReportsSettingsTab({
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void runBatch()}>
           {t("settings.batchBtn")}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void runEventStudy()}>
-          {eventStudy === "loading" ? "…" : t("settings.eventStudyBtn")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => void runEventStudyBatch()}
-        >
-          {eventBatch === "loading" ? "…" : t("settings.eventStudyBatchBtn")}
-        </button>
       </div>
       {batchStatus ? <p className="settings-muted">{batchStatus}</p> : null}
       {compare && compare !== "loading" && compare !== "error" ? (
@@ -486,57 +375,6 @@ export function ReportsSettingsTab({
         </ul>
       ) : null}
       {hypothesis === "error" ? (
-        <p className="settings-muted">{t("settings.verifyFailed")}</p>
-      ) : null}
-
-      {eventStudy && eventStudy !== "loading" && eventStudy !== "error" ? (
-        <ul className="report-history-list">
-          {eventStudy.kind_counts ? (
-            <li className="settings-muted">
-              {t("settings.eventStudyKinds", {
-                earnings: String(eventStudy.kind_counts.earnings ?? 0),
-                risk: String(eventStudy.kind_counts.risk ?? 0),
-                other: String(eventStudy.kind_counts.other ?? 0),
-              })}
-            </li>
-          ) : null}
-          {eventStudy.windows.map((w) => (
-            <li key={w.days} className="settings-muted">
-              {t("settings.eventStudyRow", {
-                days: String(w.days),
-                n: String(w.sample_count),
-                avg: w.avg_return_pct != null ? String(w.avg_return_pct) : "—",
-                pos: w.positive_rate_pct != null ? String(w.positive_rate_pct) : "—",
-              })}
-            </li>
-          ))}
-          {eventStudy.events.slice(0, 5).map((ev) => (
-            <li key={`${ev.event_date}-${ev.title}`} className="settings-muted">
-              {ev.event_date} · [{ev.event_kind}] {ev.title.slice(0, 40)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {eventStudy === "error" ? (
-        <p className="settings-muted">{t("settings.verifyFailed")}</p>
-      ) : null}
-      {eventBatch && eventBatch !== "loading" && eventBatch !== "error" ? (
-        <ul className="report-history-list">
-          {eventBatch.items.map((item) => (
-            <li key={item.symbol} className="report-history-item">
-              <strong>
-                {item.name} ({item.symbol})
-              </strong>
-              <p className="settings-muted">
-                {item.windows
-                  .map((w) => `${w.days}d n=${w.sample_count} avg=${w.avg_return_pct ?? "—"}%`)
-                  .join(" · ")}
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {eventBatch === "error" ? (
         <p className="settings-muted">{t("settings.verifyFailed")}</p>
       ) : null}
     </>

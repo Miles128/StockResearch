@@ -68,11 +68,6 @@ def get_builtin_glossary() -> dict[str, GlossaryTerm]:
     return _load_builtin_glossary()
 
 
-def get_glossary() -> dict[str, GlossaryTerm]:
-    """Backward-compatible alias for built-in glossary only."""
-    return get_builtin_glossary()
-
-
 def merge_glossary(
     custom: Sequence[CustomGlossaryTermOut] | None = None,
 ) -> dict[str, GlossaryTerm]:

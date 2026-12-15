@@ -171,33 +171,3 @@ class AnnouncementProvider:
             symbol, name, category=category, days=days, limit=limit
         )
         return list(result.items)
-
-    async def fetch_latest_for_symbols(
-        self,
-        symbol_pairs: list[tuple[str, str]],
-        *,
-        category: str = "",
-        days: int = 30,
-        per_symbol_limit: int = 5,
-    ) -> list[AnnouncementItem]:
-        """批量并行拉取多只股票的公告，按时间倒序合并去重。"""
-        tasks = [
-            asyncio.create_task(
-                self.fetch_announcements(
-                    symbol,
-                    name,
-                    category=category,
-                    days=days,
-                    limit=per_symbol_limit,
-                )
-            )
-            for symbol, name in symbol_pairs[:10]
-        ]
-        items: list[AnnouncementItem] = []
-        if tasks:
-            batches = await asyncio.gather(*tasks, return_exceptions=True)
-            for batch in batches:
-                if isinstance(batch, list):
-                    items.extend(batch)
-        items.sort(key=lambda x: x.announcement_time, reverse=True)
-        return items

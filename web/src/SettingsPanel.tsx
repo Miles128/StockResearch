@@ -12,7 +12,6 @@ import {
   type GlossaryTerm,
   type MemorySearchResult,
   type ResearchReportListItem,
-  type SignalBacktest,
   PriceAlertSettings,
 } from "./api";
 import {
@@ -72,7 +71,6 @@ export function SettingsPanel({
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reports, setReports] = useState<ResearchReportListItem[]>([]);
-  const [backtest, setBacktest] = useState<SignalBacktest | null>(null);
   const [memoryQuery, setMemoryQuery] = useState("");
   const [memoryHits, setMemoryHits] = useState<MemorySearchResult | null>(null);
   const [glossaryTerms, setGlossaryTerms] = useState<GlossaryTerm[]>([]);
@@ -138,10 +136,6 @@ export function SettingsPanel({
         .listReports()
         .then(setReports)
         .catch(() => setReports([]));
-      api
-        .signalBacktest()
-        .then(setBacktest)
-        .catch(() => setBacktest(null));
       api
         .priceAlertSettings()
         .then(setPriceAlertSettings)
@@ -420,7 +414,6 @@ export function SettingsPanel({
             {!required && activeTab === "reports" && (
               <ReportsSettingsTab
                 reports={reports}
-                backtest={backtest}
                 memoryQuery={memoryQuery}
                 memoryHits={memoryHits}
                 onMemoryQueryChange={setMemoryQuery}

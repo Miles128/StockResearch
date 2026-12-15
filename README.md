@@ -4,10 +4,11 @@
 
 **开源 A 股 AI 研究 Agent — 本机运行 · 免费数据 · BYOK**
 
+> **维护期**：本仓库冻结新功能。量化回测 / 因子 / 模拟盘 / **每日自动四维分析**不在这里做。现有网页端可继续用；只修阻塞缺陷。
+
 [![Python](https://img.shields.io/badge/Python-3.12+-blue?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-00C7B7?logo=fastapi&logoColor=white)](src/stockresearch/api/app.py)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](web/src/App.tsx)
-[![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](desktop)
 [![Tests](https://img.shields.io/badge/tests-779%20passed-2ea44f)]()
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
@@ -31,7 +32,7 @@
 
 ## 它是什么
 
-本机联网运行的 **A 股 AI 研究助手**：自研多 Agent 编排投研 + React 三栏 UI + Tauri 桌面壳。帮助回答：**今天发生了什么 · 为什么与我有关 · 还需要验证什么 · 上次判断对不对**。
+本机联网运行的 **A 股 AI 研究助手**：自研多 Agent 编排投研 + React 三栏网页 UI。帮助回答：**今天发生了什么 · 为什么与我有关 · 还需要验证什么 · 上次判断对不对**。
 
 **产品对标 Google Finance**：免费的个人投资者行情与组合跟踪形态，用 AI 编排把专业投研能力平民化。
 
@@ -94,15 +95,6 @@ cd web && npm install && npm run dev    # http://localhost:5174
 
 首次引导：选模式 → Demo 持仓 → 配置 LLM（或 `.env` 里 `USE_MOCK_LLM=true` 先离线体验）。
 
-**桌面壳**（Tauri 2，macOS / Windows）：
-
-```bash
-cd web && npm run build
-cd ../desktop && npm install && npm run dev
-```
-
-详见 [desktop/README.md](desktop/README.md)。
-
 ### 命令行外带（JSON）
 
 ```bash
@@ -138,18 +130,16 @@ Git 钩子（可选）：`pre-commit install --hook-type pre-commit --hook-type 
 
 ## 路线图
 
-- **Phase 12 · 预测闭环**：预测日记 · 准确率仪表盘（含校准曲线）· 白话复盘 · 维度归因学习 · 假设自动验证 · Market Regime
-- **Phase 13 · 金融教育**：场景化知识卡片 · Counterfactual 教学 · 新手投资日历 · 概念学习路径
+路线图（Phase 12 未完成项 / Phase 13c–13d）**暂停**，见 [PRD V10.31](docs/PRD.md)。
 
-已明确**不做**：邮件/短信推送、MCP server、策略回测器、实盘交易、移动 App。
+已明确**不做**：邮件/短信推送、MCP server、策略回测器、实盘交易、移动 App、桌面壳（Tauri / Electron）。
 
 ## 文档
 
 | 文档 | 说明 |
 |------|------|
-| [docs/PRD.md](docs/PRD.md) | 产品需求规格（V10.27，含北极星判据与路线图状态标注） |
+| [docs/PRD.md](docs/PRD.md) | 产品需求规格（V10.31，维护冻结） |
 | [AGENTS.md](AGENTS.md) | 开发约定：架构、调试、测试、分支策略 |
-| [desktop/README.md](desktop/README.md) | 桌面壳说明 |
 
 **免责声明**：AI 输出仅供学习与研究，不构成投资建议。
 

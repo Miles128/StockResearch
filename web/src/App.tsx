@@ -4,6 +4,7 @@ import type { CopilotContext } from "./appTypes";
 import type { CenterTab, FocusContext, ListsLayoutMode } from "./layoutTypes";
 import { FocusTabBar } from "./FocusTabBar";
 import { PriceConflictBanner } from "./PriceConflictBanner";
+import { DemoModeBanner } from "./DemoModeBanner";
 import { activeFocusContext, removeFocusTab, upsertFocusTab, type FocusTab } from "./focusTabs";
 import { buildKnownSymbols } from "./copilotFocusSync";
 import { ListsSidebar } from "./ListsSidebar";
@@ -113,6 +114,7 @@ export default function App() {
   const {
     llmConfigured,
     llmCheckDone,
+    llmMock,
     setupOpen,
     setSetupOpen,
     handleConfigured: handleLlmConfigured,
@@ -149,7 +151,10 @@ export default function App() {
       (centerTab === "focus" && focusContext != null),
     showError,
   );
-  const { risk, riskLoading, riskStream, riskStatusMsg, runRisk } = useRiskCheckup(showError, t);
+  const { risk, riskLoading, riskStream, riskStatusMsg, riskError, runRisk } = useRiskCheckup(
+    showError,
+    t,
+  );
   const riskTabRunRef = useRef(false);
 
   useEffect(() => {
@@ -498,6 +503,7 @@ export default function App() {
           onOpenSettings={openSettings}
           onToggleLocale={toggleLocale}
         />
+        <DemoModeBanner mock={llmMock} />
         <PriceConflictBanner conflicts={dataStatus?.price_conflicts ?? []} />
         <SettingsPanel
           open={setupOpen}
@@ -669,6 +675,7 @@ export default function App() {
                   loading={riskLoading}
                   riskStream={riskStream}
                   riskStatusMsg={riskStatusMsg}
+                  riskError={riskError}
                   numLocale={numLocale}
                   appMode={modeSettings.mode}
                   riskTolerance={modeSettings.riskTolerance}

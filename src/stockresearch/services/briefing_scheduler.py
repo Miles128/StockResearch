@@ -85,21 +85,6 @@ class BriefingScheduler:
         self._scheduler = None
         self._job_ids.clear()
 
-    def set_enabled(self, enabled: bool) -> None:
-        if self.enabled == enabled:
-            return
-        self.enabled = enabled
-        if self._scheduler is None:
-            return
-        for job_id in self._job_ids:
-            job = self._scheduler.get_job(job_id)
-            if job is not None:
-                if enabled:
-                    self._scheduler.resume_job(job_id)
-                else:
-                    self._scheduler.pause_job(job_id)
-        logger.info("Briefing scheduler enabled set to %s", enabled)
-
     async def _generate_premarket(self) -> None:
         await self._generate_if_trading_day("premarket")
 

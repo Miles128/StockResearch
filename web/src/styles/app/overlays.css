@@ -1232,7 +1232,8 @@
   opacity: 1;
 }
 
-.price-conflict-banner {
+.price-conflict-banner,
+.demo-mode-banner {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -1244,7 +1245,8 @@
   font-size: 13px;
 }
 
-.price-conflict-banner strong {
+.price-conflict-banner strong,
+.demo-mode-banner strong {
   color: #b8860b;
 }
 

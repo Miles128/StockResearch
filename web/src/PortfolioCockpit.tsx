@@ -15,7 +15,7 @@ import {
 } from "./api";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { CounterfactualTeachingBlock } from "./CounterfactualTeachingBlock";
-import { PortfolioEventsSection } from "./PortfolioEventsScreener";
+import { PortfolioEventsSection } from "./PortfolioEventsSection";
 import { PortfolioOptimizeBlock } from "./PortfolioOptimizeBlock";
 import { formatSignedMoney, formatSignedPct, signedClass } from "./holdingDisplay";
 import { useI18n } from "./i18n";

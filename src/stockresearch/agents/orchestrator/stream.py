@@ -16,7 +16,6 @@ from stockresearch.i18n.status_events import status_event
 from stockresearch.services.chat.conversation_memory import prepare_chat_history
 from stockresearch.services.chat.response import assemble_chat_response, save_conversation
 from stockresearch.services.chat.scope import PreparedChatTurn, prepare_chat_turn
-from stockresearch.services.stream_checkpoint import clear_checkpoint, save_checkpoint
 from stockresearch.services.user_preferences import get_mode_settings
 from stockresearch.utils.llm import LLMClient, get_llm_client
 from stockresearch.utils.llm_usage import get_usage, reset_usage, usage_to_out
@@ -51,7 +50,6 @@ async def run_chat_stream(
     mode_settings: ModeSettingsOut | None = None,
     confirmed_symbol: str | None = None,
     confirmed_name: str | None = None,
-    execution_preference: str | None = None,
 ) -> AsyncIterator[dict[str, object]]:
     """Yield SSE events with real-time progress updates."""
     sid = session_id or str(uuid.uuid4())
@@ -91,7 +89,6 @@ async def run_chat_stream(
             history=history,
             confirmed_symbol=confirmed_symbol,
             confirmed_name=confirmed_name,
-            execution_preference=execution_preference,
             mode_settings=settings,
             user_context=user_context,
         ):
@@ -123,7 +120,6 @@ async def run_chat_stream(
         partial=partial,
         llm_usage=usage_to_out(get_usage()),
     )
-    clear_checkpoint(db, user_id, sid)
 
     save_conversation(db, user_id, sid, prepared.message, response.reply)
 
@@ -143,7 +139,6 @@ async def _run_chat_stream_body(
     history: list[dict[str, str]],
     confirmed_symbol: str | None,
     confirmed_name: str | None,
-    execution_preference: str | None,
     mode_settings: ModeSettingsOut,
     user_context: ChatUserContext | None,
 ) -> AsyncIterator[dict[str, object]]:
@@ -173,7 +168,6 @@ async def _run_chat_stream_body(
                 history=history,
                 confirmed_symbol=confirmed_symbol,
                 confirmed_name=confirmed_name,
-                execution_preference=execution_preference,
                 user_context=user_context,
                 scope=prepared.scope,
                 on_progress=on_progress,
@@ -224,43 +218,12 @@ async def _run_chat_stream_body(
 
     turn_task = asyncio.create_task(_run_turn())
 
-    in_skill = False
-    last_checkpoint: dict[str, object] | None = None
-
-    def _update_checkpoint(payload: dict[str, object]) -> None:
-        nonlocal last_checkpoint
-        if payload == last_checkpoint:
-            return
-        last_checkpoint = dict(payload)
-        save_checkpoint(db, user_id, sid, payload)
-
     try:
         while True:
             hint = await progress_queue.get()
             if hint is None:
                 break
             yield hint
-            if hint.get("type") == "skill_start":
-                in_skill = True
-                _update_checkpoint(
-                    {
-                        "mode": "skill",
-                        "skill_id": hint.get("skill_id"),
-                        "skill_run_id": hint.get("skill_run_id"),
-                    }
-                )
-            elif hint.get("type") in ("skill_done", "skill_failed"):
-                in_skill = False
-            elif hint.get("message_key") and not in_skill:
-                # Status events inside a skill must not overwrite the mode=skill
-                # checkpoint; resume should still point at the running skill.
-                _update_checkpoint(
-                    {
-                        "mode": "react",
-                        "message_key": hint.get("message_key"),
-                        "message_params": hint.get("message_params"),
-                    }
-                )
 
         await turn_task
     finally:

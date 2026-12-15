@@ -1,58 +1,16 @@
 import { useState } from "react";
 import type {
   ChatResponse,
-  ExecutionPreference,
   NewsItem,
   ResearchReport,
   RiskCheckup,
-  RouteChoiceCardData,
   StockChoiceCardData,
 } from "./api";
 import { useI18n } from "./i18n";
-import { translateRouteOption, translateRouteReason } from "./streamI18n";
 import { localizeDebateAgentName, localizeRating } from "./uiLabels";
 import { MarkdownContent } from "./MarkdownContent";
 import { normalizeResearchConclusion, researchExpandHintsFromReport } from "./researchText";
 import { StockChart } from "./StockChart";
-
-export function RouteChoiceCardView({
-  data,
-  disabled,
-  onConfirm,
-}: {
-  data: RouteChoiceCardData;
-  disabled: boolean;
-  onConfirm: (originalMessage: string, preference: ExecutionPreference) => void;
-}) {
-  const { t } = useI18n();
-  const [picked, setPicked] = useState(false);
-  return (
-    <div className="confirm-card message assistant">
-      <p className="process-panel-title">{t("chat.chooseRoute")}</p>
-      <p className="muted">{translateRouteReason(data, t)}</p>
-      <div className="candidate-list route-choice-list">
-        {data.options.map((opt) => {
-          const { label, description } = translateRouteOption(opt, t);
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              className="btn btn-ghost route-choice-btn"
-              disabled={disabled || picked}
-              onClick={() => {
-                setPicked(true);
-                onConfirm(data.original_message, opt.id);
-              }}
-            >
-              <span className="route-choice-label">{label}</span>
-              <span className="route-choice-desc muted">{description}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 export function StockChoiceCardView({
   data,

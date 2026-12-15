@@ -16,7 +16,6 @@ from stockresearch.core.schemas import (
     BriefingGenerateRequest,
     BriefingOut,
     BriefingRecordOut,
-    BriefingScheduleStatus,
     BriefingSection,
 )
 from stockresearch.db.models import BriefingRecord, User
@@ -26,7 +25,6 @@ from stockresearch.services.briefing import (
     generate_briefing,
     normalize_briefing_kind,
 )
-from stockresearch.services.briefing_scheduler import get_scheduler
 from stockresearch.services.glossary import mark_terms, merge_glossary
 from stockresearch.services.user_preferences import get_mode_settings
 from stockresearch.utils.llm import LLMClient
@@ -141,16 +139,3 @@ def get_briefing_history(
         query = query.filter(BriefingRecord.kind.in_(briefing_kind_aliases(kind)))
     records = query.order_by(BriefingRecord.generated_at.desc()).limit(limit).all()
     return [_record_to_out(r, db, user.id) for r in records]
-
-
-@router.get("/schedule", response_model=BriefingScheduleStatus)
-def get_briefing_schedule_status() -> BriefingScheduleStatus:
-    return BriefingScheduleStatus(enabled=get_scheduler().enabled)
-
-
-@router.put("/schedule", response_model=BriefingScheduleStatus)
-def set_briefing_schedule_status(
-    enabled: bool = Query(...),
-) -> BriefingScheduleStatus:
-    get_scheduler().set_enabled(enabled)
-    return BriefingScheduleStatus(enabled=get_scheduler().enabled)

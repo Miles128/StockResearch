@@ -191,8 +191,6 @@ export interface HoldingAction {
   priority?: string;
 }
 
-export type ExecutionPreference = "react" | "plan_execute" | "preset" | "auto";
-
 export interface ChatUserContextPayload {
   kind: "focus" | "risk" | "news" | "stock" | "report";
   label: string;
@@ -204,7 +202,6 @@ export interface ChatUserContextPayload {
 export interface ChatStreamOptions {
   confirmedSymbol?: string;
   confirmedName?: string;
-  executionPreference?: ExecutionPreference;
   userContext?: ChatUserContextPayload | null;
 }
 
@@ -235,7 +232,6 @@ export const api = {
         user_context: options?.userContext ?? undefined,
         confirmed_symbol: options?.confirmedSymbol,
         confirmed_name: options?.confirmedName,
-        execution_preference: options?.executionPreference,
         ...chatBodyField(),
         ...llmBodyField(),
       }),
@@ -257,7 +253,6 @@ export const api = {
         user_context: options?.userContext ?? undefined,
         confirmed_symbol: options?.confirmedSymbol,
         confirmed_name: options?.confirmedName,
-        execution_preference: options?.executionPreference,
         ...chatBodyField(),
         ...llmBodyField(),
       },
@@ -286,11 +281,6 @@ export const api = {
   portfolioPerformance: (days = 90) =>
     request<PortfolioPerformance>(`/portfolio/performance?days=${days}`),
   portfolioEvents: (days = 45) => request<PortfolioEvents>(`/portfolio/events?days=${days}`),
-  portfolioScreen: (payload: ScreenRequest) =>
-    request<ScreenResult>("/portfolio/screen", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
   portfolioCounterfactual: (symbols: string[]) =>
     request<CounterfactualBatch>("/portfolio/counterfactual", {
       method: "POST",
@@ -362,27 +352,12 @@ export const api = {
     return request<KlineChart>(`/market/kline?${params.toString()}`);
   },
   listReports: () => request<ResearchReportListItem[]>("/research/reports"),
-  downloadReportMarkdown: (id: number) => {
-    window.open(apiUrl(`/research/reports/${id}/markdown`), "_blank", "noopener,noreferrer");
-  },
-  downloadReportPdf: (id: number) => {
-    window.open(apiUrl(`/research/reports/${id}/pdf`), "_blank", "noopener,noreferrer");
-  },
-  /** Download formal report from in-memory card payload (Markdown). */
-  exportReportMarkdown: async (report: ResearchReport) => {
-    await downloadReportBlob("/research/export/markdown", report, `${report.symbol}-report.md`);
-  },
-  /** Download formal report from in-memory card payload (PDF). */
-  exportReportPdf: async (report: ResearchReport) => {
-    await downloadReportBlob("/research/export/pdf", report, `${report.symbol}-report.pdf`);
-  },
   exportReportJson: async (report: ResearchReport) => {
     await downloadReportBlob("/research/export/json", report, `${report.symbol}-report.json`);
   },
   exportReportCsv: async (report: ResearchReport) => {
     await downloadReportBlob("/research/export/csv", report, `${report.symbol}-factors.csv`);
   },
-  signalBacktest: () => request<SignalBacktest>("/research/signal-backtest"),
   researchTimeline: (symbol: string, includePostHoc = true) =>
     request<ResearchTimeline>(
       `/research/timeline?symbol=${encodeURIComponent(symbol)}&include_post_hoc=${includePostHoc}`,
@@ -394,15 +369,6 @@ export const api = {
     request<CompareTable>("/research/compare", {
       method: "POST",
       body: JSON.stringify({ symbols }),
-    }),
-  eventStudy: (symbol: string, eventFilter: "earnings" | "risk" | "all" = "earnings") =>
-    request<EventStudy>(
-      `/research/event-study?symbol=${encodeURIComponent(symbol)}&event_filter=${eventFilter}`,
-    ),
-  eventStudyBatch: (symbols: string[], eventFilter: "earnings" | "risk" | "all" = "earnings") =>
-    request<EventStudyBatch>("/research/event-study/batch", {
-      method: "POST",
-      body: JSON.stringify({ symbols, event_filter: eventFilter }),
     }),
   hypothesisPresets: () => request<Record<string, string>>("/research/hypothesis/presets"),
   hypothesisVerify: (symbol: string, rule: string, lookbackDays = 240) =>
@@ -559,26 +525,6 @@ export interface StockChoiceCardData {
   original_message: string;
 }
 
-export interface RouteChoiceOption {
-  id: ExecutionPreference;
-  label?: string;
-  description?: string;
-  label_key?: string;
-  description_key?: string;
-  label_params?: Record<string, string | number>;
-  description_params?: Record<string, string | number>;
-}
-
-export interface RouteChoiceCardData {
-  message?: string;
-  reason_key?: string;
-  reason_params?: Record<string, string | number>;
-  original_message: string;
-  finance_related: boolean;
-  preset_mode: string | null;
-  options: RouteChoiceOption[];
-}
-
 export interface Card {
   type:
     | "news"
@@ -590,7 +536,6 @@ export interface Card {
     | "plan"
     | "financial"
     | "stock_choice"
-    | "route_choice"
     | "chart_overlays";
   data: Record<string, unknown>;
 }
@@ -748,34 +693,6 @@ export interface PortfolioEvents {
   days: number;
   period: string | null;
   partial: boolean;
-  message: string | null;
-}
-
-export type ScreenFactorKey = "momentum_20d" | "volatility_20d" | "pe_percentile";
-
-export interface ScreenCondition {
-  key: ScreenFactorKey;
-  op: "<=" | "<" | ">=" | ">";
-  value: number;
-}
-
-export interface ScreenRequest {
-  universe: "holdings" | "watchlist" | "all";
-  conditions: ScreenCondition[];
-}
-
-export interface ScreenHit {
-  symbol: string;
-  name: string;
-  sector: string | null;
-  scope: "holding" | "watchlist";
-  factors: Record<string, number | null>;
-}
-
-export interface ScreenResult {
-  hits: ScreenHit[];
-  scanned: number;
-  skipped: number;
   message: string | null;
 }
 
@@ -997,43 +914,6 @@ export interface CompareTable {
   notes?: string[];
 }
 
-export interface EventStudyWindow {
-  days: number;
-  sample_count: number;
-  avg_return_pct?: number | null;
-  positive_rate_pct?: number | null;
-}
-
-export interface EventStudyEvent {
-  title: string;
-  event_kind: string;
-  event_date: string;
-  returns: Record<string, number | null>;
-  partial?: boolean;
-  note?: string | null;
-  url?: string | null;
-}
-
-export interface EventStudy {
-  symbol: string;
-  name: string;
-  event_filter: string;
-  events: EventStudyEvent[];
-  windows: EventStudyWindow[];
-  kind_counts?: Record<string, number>;
-  bars_adjust?: string;
-  notes?: string[];
-  point_in_time?: boolean;
-}
-
-export interface EventStudyBatch {
-  items: EventStudy[];
-  event_filter: string;
-  as_of?: string | null;
-  notes?: string[];
-  disclaimer?: string;
-}
-
 export interface HypothesisWindow {
   days: number;
   sample_count: number;
@@ -1194,13 +1074,10 @@ export interface PortfolioMetrics {
     current_price?: number;
     drawdown_pct?: number;
   }[];
-  calmar_ratio: number;
-  information_ratio: number;
   max_loss_1d: number;
   max_loss_1d_pct: number;
   expected_loss: number;
   expected_loss_pct: number;
-  sector_weights?: { sector?: string; weight?: number; value?: number }[];
   top_holding_weight?: number;
   top_holding_symbol?: string | null;
   top_holding_name?: string | null;
@@ -1532,35 +1409,6 @@ export interface PriceAlertNotification {
   message: string;
   read: boolean;
   created_at: string;
-}
-
-export interface SignalBacktestHorizon {
-  days: number;
-  sample_count: number;
-  bullish_count: number;
-  bearish_count: number;
-  bullish_avg_return_pct: number | null;
-  bearish_avg_return_pct: number | null;
-  bullish_median_return_pct?: number | null;
-  bearish_median_return_pct?: number | null;
-  bullish_positive_rate_pct: number | null;
-  bearish_negative_rate_pct: number | null;
-  spread_avg_return_pct?: number | null;
-  bias_bullish_avg_return_pct?: number | null;
-  bias_bearish_avg_return_pct?: number | null;
-  factor_tilt_bullish_avg_return_pct?: number | null;
-  factor_tilt_bearish_avg_return_pct?: number | null;
-}
-
-export interface SignalBacktest {
-  horizons: SignalBacktestHorizon[];
-  disclaimer: string;
-  label?: string;
-  notes?: string[];
-  sample_bias_note?: string;
-  unique_symbols?: number;
-  bias_sample_count?: number;
-  factor_tilt_sample_count?: number;
 }
 
 export interface MemorySearchHit {

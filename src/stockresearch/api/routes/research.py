@@ -3,13 +3,11 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
-from stockresearch.agents.industry.research import run_industry_research
 from stockresearch.agents.research.budget import resolve_analysis_depth
 from stockresearch.agents.research.runner import run_research
 from stockresearch.agents.research.stream import run_research_stream
@@ -30,12 +28,8 @@ from stockresearch.core.schemas import (
     BatchResearchRequest,
     CompareRequest,
     CompareTableOut,
-    EventStudyBatchOut,
-    EventStudyBatchRequest,
-    EventStudyOut,
     HypothesisVerifyOut,
     HypothesisVerifyRequest,
-    IndustryResearchRequest,
     MemorySearchOut,
     PlainReportOut,
     RefillGapsRequest,
@@ -43,21 +37,17 @@ from stockresearch.core.schemas import (
     ResearchReportListItem,
     ResearchReportOut,
     ResearchTimelineOut,
-    SignalBacktestOut,
 )
 from stockresearch.db.models import ReportPlainVersion, ResearchReport, User
 from stockresearch.db.session import get_db
 from stockresearch.services.cache import CacheService
 from stockresearch.services.compare_table import build_compare_table, flatten_compare_csv
-from stockresearch.services.event_study import compute_event_study, compute_event_study_batch
 from stockresearch.services.glossary import mark_terms, merge_glossary
 from stockresearch.services.hypothesis_verify import HYPOTHESIS_PRESETS, verify_hypothesis
 from stockresearch.services.refill_gaps import classify_gaps, evict_gap_caches
 from stockresearch.services.report_export import (
     report_to_csv,
     report_to_json,
-    report_to_markdown,
-    report_to_pdf,
 )
 from stockresearch.services.research_memory import search_research_memory
 from stockresearch.services.research_persistence import (
@@ -66,7 +56,7 @@ from stockresearch.services.research_persistence import (
     stamp_report_id,
 )
 from stockresearch.services.research_timeline import compute_research_timeline
-from stockresearch.services.signal_backtest import compute_report_post_hoc, compute_signal_backtest
+from stockresearch.services.signal_backtest import compute_report_post_hoc
 from stockresearch.services.user_preferences import get_mode_settings
 from stockresearch.utils.llm import LLMClient
 from stockresearch.utils.symbols import resolve_name
@@ -119,43 +109,6 @@ async def _enrich_regime(db: Session, report_id: int | None) -> None:
         await enrich_prediction_regime_for_report(db, report_id)
     except Exception:
         logger.debug("regime enrichment skipped", exc_info=True)
-
-
-@router.get("/analyze", response_model=ResearchReportOut)
-async def analyze_stock(
-    symbol: str = Query(min_length=6, max_length=6, pattern=r"^\d{6}$"),
-    analysis_depth: str | None = Query(default=None),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-    llm: LLMClient = Depends(llm_from_headers),
-) -> ResearchReportOut:
-    settings = get_mode_settings(db, user.id)
-    depth = resolve_analysis_depth(
-        explicit=analysis_depth,
-        settings_depth=settings.analysis_depth,
-    )
-    cache = CacheService()
-    cache_key = _research_cache_key(symbol, depth, settings.reading_mode)
-    cached = cache.get_json(cache_key)
-    if cached:
-        report = ResearchReportOut.model_validate({**cached, "cached": True})
-        report_id = register_cached_report(db, user.id, report)
-        with output_style_scope(
-            reading_mode=settings.reading_mode,
-            enable_glossary=settings.enable_glossary,
-            custom_glossary=settings.custom_glossary,
-        ):
-            marked = _mark_report_terms(report)
-        return stamp_report_id(marked, report_id) if report_id else marked
-    with output_style_scope(
-        reading_mode=settings.reading_mode, enable_glossary=settings.enable_glossary
-    ):
-        report = await run_research(symbol, llm=llm, mode_settings=settings, analysis_depth=depth)
-    cache.set_json(cache_key, report.model_dump(mode="json"), ttl_seconds=research_cache_ttl)
-
-    row = persist_report(db, user.id, report)
-    await _enrich_regime(db, row.id)
-    return _mark_report_terms(stamp_report_id(report, row.id))
 
 
 @router.get("/analyze/stream")
@@ -248,34 +201,6 @@ def list_reports(
             )
         )
     return items
-
-
-@router.post("/export/markdown", response_class=PlainTextResponse)
-def export_report_markdown_body(
-    report: ResearchReportOut,
-    user: User = Depends(get_current_user),
-) -> PlainTextResponse:
-    _ = user
-    filename = f"stockresearch-{report.symbol}-export.md"
-    return PlainTextResponse(
-        content=report_to_markdown(report),
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.post("/export/pdf")
-def export_report_pdf_body(
-    report: ResearchReportOut,
-    user: User = Depends(get_current_user),
-) -> Response:
-    _ = user
-    filename = f"stockresearch-{report.symbol}-export.pdf"
-    return Response(
-        content=report_to_pdf(report),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
 
 
 @router.post("/export/json", response_class=PlainTextResponse)
@@ -451,74 +376,6 @@ async def get_report_plain_version(
         )
 
 
-@router.get("/reports/{report_id}/markdown", response_class=PlainTextResponse)
-def export_report_markdown(
-    report_id: int,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> PlainTextResponse:
-    row = (
-        db.query(ResearchReport)
-        .filter(ResearchReport.id == report_id, ResearchReport.user_id == user.id)
-        .first()
-    )
-    if row is None:
-        raise NotFoundError("报告不存在")
-    report = ResearchReportOut.model_validate(row.report_json)
-    filename = f"stockresearch-{report.symbol}-{row.id}.md"
-    return PlainTextResponse(
-        content=report_to_markdown(report),
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.get("/reports/{report_id}/pdf")
-def export_report_pdf(
-    report_id: int,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> Response:
-    row = (
-        db.query(ResearchReport)
-        .filter(ResearchReport.id == report_id, ResearchReport.user_id == user.id)
-        .first()
-    )
-    if row is None:
-        raise NotFoundError("报告不存在")
-    report = ResearchReportOut.model_validate(row.report_json)
-    filename = f"stockresearch-{report.symbol}-{row.id}.pdf"
-    return Response(
-        content=report_to_pdf(report),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.post("/industry")
-async def industry_research(
-    payload: IndustryResearchRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-    llm: LLMClient = Depends(llm_from_headers),
-) -> dict[str, object]:
-    reply, cards = await run_industry_research(
-        db,
-        llm,
-        user.id,
-        payload.sector,
-        payload.query or payload.sector,
-    )
-    for card in cards:
-        if card.get("type") == "research":
-            data = card.get("data")
-            if isinstance(data, dict):
-                report = ResearchReportOut.model_validate(data)
-                row = persist_report(db, user.id, report)
-                data["id"] = row.id
-    return {"reply": reply, "cards": cards}
-
-
 @router.get("/industry/stream")
 async def industry_research_stream(
     sector: str = Query(min_length=1, max_length=50),
@@ -548,14 +405,6 @@ async def industry_research_stream(
             yield event
 
     return sse_response(event_generator(), keep_alive_seconds=15.0)
-
-
-@router.get("/signal-backtest", response_model=SignalBacktestOut)
-async def signal_backtest(
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> SignalBacktestOut:
-    return await compute_signal_backtest(db, user.id)
 
 
 @router.get("/timeline", response_model=ResearchTimelineOut)
@@ -618,37 +467,6 @@ async def compare_symbols_csv(
         content=flatten_compare_csv(table),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="stockresearch-compare.csv"'},
-    )
-
-
-@router.get("/event-study", response_model=EventStudyOut)
-async def event_study(
-    symbol: str = Query(min_length=6, max_length=6, pattern=r"^\d{6}$"),
-    event_filter: str = Query(default="earnings"),
-    user: User = Depends(get_current_user),
-) -> EventStudyOut:
-    _ = user
-    allowed = {"earnings", "risk", "all"}
-    filt = event_filter if event_filter in allowed else "earnings"
-    return await compute_event_study(symbol, event_filter=filt)
-
-
-@router.post("/event-study/batch", response_model=EventStudyBatchOut)
-async def event_study_batch(
-    payload: EventStudyBatchRequest,
-    user: User = Depends(get_current_user),
-) -> EventStudyBatchOut:
-    _ = user
-    items = await compute_event_study_batch(
-        payload.symbols,
-        event_filter=payload.event_filter,
-    )
-    return EventStudyBatchOut(
-        items=items,
-        event_filter=payload.event_filter,
-        as_of=datetime.now(UTC).date().isoformat(),
-        notes=["自选池事件研究批量入口；逐标的独立统计，非组合回测。"],
-        disclaimer=items[0].disclaimer if items else "",
     )
 
 

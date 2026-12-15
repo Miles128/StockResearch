@@ -13,8 +13,6 @@ from stockresearch.core.schemas import (
     CounterfactualBatchOut,
     CounterfactualBatchRequest,
     CounterfactualTeachingOut,
-    HoldingConfirmCreate,
-    HoldingCreate,
     HoldingEnrichedOut,
     HoldingOut,
     HoldingTransactionBatch,
@@ -23,8 +21,6 @@ from stockresearch.core.schemas import (
     PortfolioOptimizeOut,
     PortfolioOptimizeRequest,
     PortfolioPerformanceOut,
-    ScreenOut,
-    ScreenRequest,
     SectorBackfillOut,
     StockCandidateOut,
     StockLookupOut,
@@ -51,13 +47,11 @@ from stockresearch.services.market_session import (
 )
 from stockresearch.services.portfolio_performance import build_portfolio_performance
 from stockresearch.services.provider_cache_policy import quote_cache_ttl_seconds
-from stockresearch.services.screener import run_screen
 from stockresearch.services.stock_lookup import lookup_stock
 from stockresearch.services.stock_sector import backfill_holding_sectors, resolve_stock_sector
 from stockresearch.services.trade_ledger import (
     LOTS_SIZE,
     record_trade,
-    resolve_holding,
     resolve_transaction_symbol_name,
     sell_holding,
     upsert_holding,
@@ -141,60 +135,6 @@ async def list_holdings_enriched(
     )
     quote_map = {q.symbol: q for q in quotes}
     return [_enrich_holding(h, quote_map, session) for h in holdings]
-
-
-@router.post("/holdings", response_model=HoldingOut)
-async def create_holding(
-    payload: HoldingCreate,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> Holding:
-    try:
-        if payload.symbol and payload.name:
-            symbol, name = payload.symbol, payload.name
-        elif payload.query:
-            lookup = await lookup_stock(payload.query, llm=get_llm_client())
-            if lookup.status != "confirmed" or not lookup.symbol or not lookup.name:
-                raise ValidationError(lookup.message)
-            symbol, name = lookup.symbol, lookup.name
-        else:
-            symbol, name = resolve_holding(payload)
-    except ValidationError as exc:
-        # 直接上抛交给全局 handler（统一 code 字段契约）
-        raise exc
-
-    if payload.quantity is None:
-        raise HTTPException(status_code=422, detail="请提供持仓手数")
-
-    sector = payload.sector
-    if not sector or sector == "未知":
-        sector = await resolve_stock_sector(symbol, name)
-
-    holding = upsert_holding(
-        db,
-        user_id=user.id,
-        symbol=symbol,
-        name=name,
-        cost_price=payload.cost_price,
-        quantity=payload.quantity,
-        sector=sector,
-        buy_date=payload.buy_date,
-        commit=False,
-    )
-    record_trade(
-        db,
-        user_id=user.id,
-        symbol=symbol,
-        name=name,
-        side="buy",
-        price=payload.cost_price,
-        quantity=payload.quantity,
-        trade_date=payload.buy_date,
-        note=payload.note,
-    )
-    db.commit()
-    db.refresh(holding)
-    return holding
 
 
 @router.post("/holdings/transactions", response_model=HoldingTransactionResult)
@@ -281,42 +221,6 @@ async def apply_holding_transactions(
     )
 
 
-@router.post("/holdings/confirm", response_model=HoldingOut)
-async def confirm_holding(
-    payload: HoldingConfirmCreate,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> Holding:
-    sector = payload.sector
-    if not sector or sector == "未知":
-        sector = await resolve_stock_sector(payload.symbol, payload.name)
-    holding = upsert_holding(
-        db,
-        user_id=user.id,
-        symbol=payload.symbol,
-        name=payload.name,
-        cost_price=payload.cost_price,
-        quantity=payload.lots * LOTS_SIZE,
-        sector=sector,
-        buy_date=payload.buy_date,
-        commit=False,
-    )
-    record_trade(
-        db,
-        user_id=user.id,
-        symbol=payload.symbol,
-        name=payload.name,
-        side="buy",
-        price=payload.cost_price,
-        quantity=payload.lots * LOTS_SIZE,
-        trade_date=payload.buy_date,
-        note=payload.note,
-    )
-    db.commit()
-    db.refresh(holding)
-    return holding
-
-
 @router.get("/trades", response_model=list[TradeOut])
 def list_trades(
     user: User = Depends(get_current_user),
@@ -358,15 +262,6 @@ async def portfolio_events(
     days: int = Query(default=45, ge=7, le=120),
 ) -> PortfolioEventsOut:
     return await upcoming_events(db, user.id, days=days)
-
-
-@router.post("/screen", response_model=ScreenOut)
-async def screen_portfolio(
-    payload: ScreenRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> ScreenOut:
-    return await run_screen(db, user.id, payload)
 
 
 @router.post("/holdings/backfill-sectors", response_model=SectorBackfillOut)

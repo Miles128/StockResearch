@@ -5,8 +5,7 @@ from stockresearch.agents.research.dimension_text import (
     finalize_dimension,
     parse_dimension_analysis,
 )
-from stockresearch.core.schemas import DimensionResult, ResearchReportOut
-from stockresearch.services.report_export import report_to_markdown
+from stockresearch.core.schemas import DimensionResult
 
 
 def test_parse_marked_sections() -> None:
@@ -65,30 +64,3 @@ def test_brief_summary_plain_language() -> None:
     )
     assert "偏乐观" in brief
     assert "基本面看" in brief
-
-
-def test_report_markdown_uses_dimension_section_not_fixed_four() -> None:
-    report = ResearchReportOut(
-        symbol="600519",
-        name="贵州茅台",
-        dimensions={
-            "fundamental": DimensionResult(
-                agent="fundamental",
-                score=7.5,
-                confidence="high",
-                analysis="盈利稳健，现金流充裕。",
-                highlights=["盈利稳健"],
-                risks=["估值偏高"],
-                data_sources=["akshare_financials"],
-            )
-        },
-        composite_score=7.5,
-        composite_confidence="high",
-        bias="bullish",
-        summary="贵州茅台综合偏多。",
-        brief_summary="贵州茅台整体偏乐观。",
-    )
-    md = report_to_markdown(report)
-    assert "维度分析（1）" in md
-    assert "四维分析" not in md
-    assert "盈利稳健，现金流充裕" in md

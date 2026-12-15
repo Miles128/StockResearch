@@ -11,7 +11,6 @@ const EVENT_LABEL_KEYS: Record<string, string> = {
   [EVENT_KEYS.termPopover]: "usageEvents.evTerm",
   [EVENT_KEYS.batchResearch]: "usageEvents.evBatch",
   [EVENT_KEYS.timelineView]: "usageEvents.evTimeline",
-  [EVENT_KEYS.factorScreen]: "usageEvents.evFactorScreen",
   [EVENT_KEYS.alertsView]: "usageEvents.evAlerts",
   [EVENT_KEYS.plainToggle]: "usageEvents.evPlain",
   [EVENT_KEYS.watchlistAdd]: "usageEvents.evWatchlist",

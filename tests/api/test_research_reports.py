@@ -1,7 +1,6 @@
 """Research report history and export tests."""
 
 from stockresearch.core.schemas import DebateResult, DimensionResult, ResearchReportOut
-from stockresearch.services.report_export import report_to_markdown
 
 
 def _sample_report() -> ResearchReportOut:
@@ -50,14 +49,3 @@ def test_list_and_export_reports(client, db_session) -> None:
     detail = client.get(f"/api/v1/research/reports/{row.id}")
     assert detail.status_code == 200
     assert detail.json()["name"] == "贵州茅台"
-
-    md = client.get(f"/api/v1/research/reports/{row.id}/markdown")
-    assert md.status_code == 200
-    assert "贵州茅台" in md.text
-    assert "多空辩论" in md.text
-
-
-def test_report_to_markdown_includes_dimensions() -> None:
-    md = report_to_markdown(_sample_report())
-    assert "维度分析" in md
-    assert "盈利稳健" in md

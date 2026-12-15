@@ -3876,75 +3876,6 @@
   color: var(--accent);
 }
 
-.ledger-screen-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 6px;
-}
-.ledger-screen-chip {
-  font-size: 10px;
-  padding: 3px 8px;
-  border-radius: 10px;
-  border: 1px solid var(--bbg-border);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.ledger-screen-chip:hover {
-  color: var(--text);
-}
-.ledger-screen-chip.active {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.ledger-screen-hits {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.ledger-screen-hit {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-}
-.ledger-screen-hit-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ledger-screen-hit-scope {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  flex: none;
-}
-.ledger-screen-hit-scope.holding {
-  background: var(--accent-brand);
-}
-.ledger-screen-hit-scope.watchlist {
-  background: var(--muted);
-}
-.ledger-screen-hit-factors {
-  display: inline-flex;
-  gap: 8px;
-  font-size: 10px;
-}
-.ledger-screen-hit-factor {
-  display: inline-flex;
-  gap: 3px;
-  align-items: baseline;
-  white-space: nowrap;
-}
-
 /* ── 组合驾驶舱（今日关注 · 有持仓时） ─────────────────────── */
 .cockpit-snapshot {
   margin-bottom: 12px;
@@ -4078,10 +4009,6 @@
 .risk-history-delta.down {
   color: var(--down);
 }
-.market-section-screener {
-  margin-bottom: 16px;
-}
-
 /* Briefing history panel (lists column) */
 .briefing-panel {
   display: flex;

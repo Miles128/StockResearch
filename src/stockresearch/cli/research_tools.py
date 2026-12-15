@@ -13,7 +13,7 @@ from stockresearch.db.models import ResearchReport, User
 from stockresearch.db.session import SessionLocal, init_db
 from stockresearch.services.compare_table import build_compare_table
 from stockresearch.services.hypothesis_verify import HYPOTHESIS_PRESETS, verify_hypothesis
-from stockresearch.services.report_export import report_to_csv, report_to_json, report_to_markdown
+from stockresearch.services.report_export import report_to_csv, report_to_json
 from stockresearch.services.research_timeline import compute_research_timeline
 
 if TYPE_CHECKING:
@@ -80,10 +80,8 @@ async def _cmd_export(args: argparse.Namespace) -> int:
         report = ResearchReportOut.model_validate(row.report_json)
         if args.format == "json":
             body = report_to_json(report)
-        elif args.format == "csv":
-            body = report_to_csv(report)
         else:
-            body = report_to_markdown(report)
+            body = report_to_csv(report)
         if args.out:
             Path(args.out).write_text(body, encoding="utf-8")
             sys.stdout.write(f"wrote {args.out}\n")
@@ -118,7 +116,7 @@ def register_research_cli(subparsers: argparse._SubParsersAction[argparse.Argume
 
     exp = rsub.add_parser("export", help="Export a saved research report")
     exp.add_argument("report_id", type=int)
-    exp.add_argument("--format", choices=("json", "csv", "md"), default="json")
+    exp.add_argument("--format", choices=("json", "csv"), default="json")
     exp.add_argument("--user-id", type=int, default=None)
     exp.add_argument("--out", default=None, help="Optional output path")
     exp.set_defaults(handler=_cmd_export)

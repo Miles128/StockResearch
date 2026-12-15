@@ -1,8 +1,10 @@
-# StockResearch <img src="../desktop/branding/app-icon.png" alt="StockResearch logo" width="32" height="32" align="middle"> 产品需求文档
+# StockResearch <img src="../web/public/app-icon.png" alt="StockResearch logo" width="32" height="32" align="middle"> 产品需求文档
 
-**V10.22 · 开源 A 股市场研究 Agent**
+**V10.31 · 开源 A 股市场研究 Agent**
 
 > 唯一 PRD：`docs/PRD.md`。Git 中 `docs/` 还推送 `screenshots/` 界面预览图。本地可选 `docs/meta.yaml` 供 prd-first 工具读取。
+>
+> **V10.31 维护冻结**：停更功能。量化实验室在独立仓库 MQT。本仓只修阻塞缺陷；不做回测 / 因子挖掘与因子筛选 / 模拟盘 / 桌面壳。**不做定时/每日自动四维研报**（token 过贵；分析只由用户点 Copilot / 批量研究触发）。Phase 12 未完成项与 13c/13d 暂停。预测评分（日线、不调 LLM）依赖独立 `stockresearch worker`。
 
 ---
 
@@ -69,9 +71,8 @@
 | 价格告警 | APScheduler 5min；铃铛 + 可选浏览器 Notification |
 | 定时简报 | 盘前 09:05 / 盘中 11:35 / 盘后 15:35；Cron 在独立 worker 运行；盘前/盘后含行业板块涨跌榜块与持仓所属行业标注，盘后复盘对照当日盘前观点 |
 | Action Center | 规则信号，零 LLM |
-| 研究信号验证 | 历史研报 bias / 因子阈值 → 前向收益统计；单报告事后核对；仅前复权日线（研究验证，非策略回测器）；深度档可露出入口，不静默自动跑 |
+| 研究事后核对 | 单报告事后核对（前向收益）；仅前复权日线（研究核对，非策略回测器）；深度档可露出入口，不静默自动跑。历史研报聚合统计已于 V10.35 下线 |
 | 研究复盘时间线 | 同标的多份研报时间线：结论/因子快照变化 + 可挂事后核对（Phase 7a） |
-| 桌面壳 | Tauri 2（macOS/Windows）：拉起本机 uvicorn + 可选 worker，窗口打开托管 UI（Phase 8） |
 | 数值因子 | 估值分位、动量、波动等可计算因子；证据覆盖清单与因子分离；报告附日线口径戳记；**因子条默认折叠**（V10.26 起，减少专业术语对普通用户的出现频率；点击展开后附「与结论是否同向」一句） |
 | 纸上持仓假设 | 风控定量压力情景 + 最大行业/个股相对现价冲击（非历史回放） |
 | 合规输出 | §六 语言政策 |
@@ -241,10 +242,10 @@ Phase 2：`stockresearch worker` 独立 Cron + 可选 launchd 示例。
 
 仍不做策略回测器 / 第三套量化 Shell。API/能力清单如下；**产品叙事与主界面拼装以 Phase 10 三层为准**（事件研究并入 Impact，假设验证/时间线并入 Thesis，导出与 PIT 为横切）。
 
-1. **机器可读导出**：报告 JSON（`stockresearch.report.v1`）+ CSV 因子表；Markdown/PDF 附日线口径与数值因子
+1. **机器可读导出**：报告 JSON（`stockresearch.report.v1`）+ CSV 因子表；两者均随载荷带日线口径戳记与数值因子
 2. **点-in-time 声明**：事后核对 / 信号验证显式 `point_in_time` + `signal_as_of`；只用报告快照因子 + 之后的 qfq 日线，不重拉事后财务
 3. **自选对比与批量**：`POST /research/compare` 因子并排；`POST /research/batch` 批量四维（≤8，默认无辩论）——**工具能力，不进 DeepAnalysisBlock 核心叙事**
-4. **事件研究**：`GET /research/event-study` 以公告日为 t0 的前向收益（业绩/风险过滤）——Impact 层数据核
+4. **事件研究**：`services/event_study` 以公告日为 t0 的前向收益（业绩/风险过滤）——Impact 层数据核；对外端点已于 V10.35 下线，仅内部复用
 5. **假设一键验证**：`POST /research/hypothesis/verify` 预设规则，历史条件触发后量收益——Thesis 层压测面
 
 ### Phase 7（研究 OS 加厚 · 仍非交易）🚧 大部分完成
@@ -269,17 +270,11 @@ Phase 2：`stockresearch worker` 独立 Cron + 可选 launchd 示例。
 
 **产品验收（分波）**：7a 同标的 ≥2 份报告可见时间线且可挂事后收益；假设预设 > 动量四条；因子缺数不填默认分位。7b 缺口可追问补跑；自选雷达有 ≥1 条规则进 Action Center。7c research 模式可见配置偏差；CLI/MCP 至少覆盖 export + timeline + hypothesis。
 
-### Phase 8（桌面壳 · macOS / Windows）✅（Tauri 2 已可用，见 `desktop/`）
+### Phase 8（桌面壳 · macOS / Windows）❌ 已撤销（V10.30）
 
-用 **Tauri 2** 包本机壳，不重做业务 UI：窗口加载已由 FastAPI 托管的 `web/dist`（`http://127.0.0.1:8000`）。
+曾用 Tauri 2 包本机壳：拉起 uvicorn、窗口打开 FastAPI 托管的 `web/dist`（`http://127.0.0.1:8000`）。壳不捆绑 Python，目标机器仍须仓库 + `uv`，与浏览器打开网页端等价，却引入 Rust 工具链与编译缓存。
 
-1. **双端壳**：`desktop/` Tauri 工程；目标平台 macOS + Windows
-2. **进程编排**：启动时拉起 `uv run uvicorn … --app-dir src`；可选拉起 `stockresearch worker`（默认关，`STOCKRESEARCH_DESKTOP_WORKER=1` 开启）；退出时回收子进程
-3. **就绪门闩**：轮询 `/health` 后再显示主窗；若端口已有健康服务则复用、不重复拉起
-4. **工程约定**：打包不捆绑 Python 运行时（MVP）；要求本机已 `uv sync` + `web` 已 `npm run build`；可用 `STOCKRESEARCH_ROOT` 指向仓库根
-5. **非目标**：移动端 App；把 AkShare/模型打进安装包；Electron
-
-**产品验收**：macOS / Windows 上 `npm run tauri dev`（或等价）能打开窗口并完成登录/持仓/对话一条主路径；退出后 8000 端口无残留本壳拉起的 uvicorn（复用外部已有服务时不杀）。
+**V10.30 决定**：只保留网页端（`cd web && npm run dev`，或 API 托管 `web/dist`）。不做 Tauri / Electron / 原生客户端 / 移动 App。
 
 ### Phase 9（K 线算法画线 · 再接 Copilot）✅ 已落地
 
@@ -424,7 +419,7 @@ type Thesis = {
 
 #### 10.4 横切与非目标
 
-- **导出**：`stockresearch.report.v1` 增加 `deep_analysis: { impact, pricing, thesis }`；MD/PDF 同步摘要。
+- **导出**：`stockresearch.report.v1` 增加 `deep_analysis: { impact, pricing, thesis }`。
 - **PIT**：Impact 事件窗、Thesis 验证、时间线事后核对共用纪律。
 - **非目标**：Qlib 依赖；vectorbt 级策略回测 UI；完整 DCF；BUY/SELL 北极星；为深度分析新开第四套 Shell；compare/batch 塞进主叙事。
 
@@ -466,7 +461,6 @@ type Thesis = {
 | 四维评分明细 | 精简 | 首屏总分+一句话结论，维度明细折叠 |
 | 事后核对 PIT | 改普通版摘要 | 「当时的判断，到现在对了吗」 |
 | 研究时间线 delta | 精简 | 保留「观点变化」标记，隐藏分数增量 |
-| 因子筛选数值 | 加强解释 | 每条命中附白话点评 |
 | 净值曲线 | 加强解释 | 「投 100 变 X 块 vs 大盘 Y 块」 |
 | 研究雷达/缺口补跑/配置偏差 | 后置 | 收进设置或专家模式 |
 | `partial` 技术文案 | 改普通版 | 「数据还在准备中，稍后再看」 |
@@ -474,7 +468,7 @@ type Thesis = {
 #### 11.3 金融词典增强
 
 现有 125 条四字段（short/def/analogy/context_template）+ `<term>` 标注 + TermPopover 弹窗。增强：
-- 范围从 chat/简报 扩到研报、风险体检、筛选结果、告警文案；
+- 范围从 chat/简报 扩到研报、风险体检、告警文案；
 - 优先补录本项目高频自产词：估值分位、动量、风险敞口、预约披露、事后核对/PIT、已实现盈亏、止盈 等；
 - 风格：简版（≤15 字弹窗标题）+ 普通版（2–3 句必含“对你意味着什么”）+ 类比（生活化不轻浮）；
 - 入库 lint：analogy 必填、def 不得含未收录术语、禁用网络烂梗/夸张感叹。
@@ -485,7 +479,7 @@ type Thesis = {
 |------|------|----------|------|
 | **S1** | 研报白话化 + 词库扩域 | 研报链路接入 reading_mode（`output_style_scope`）；research 缓存 key 加 reading_mode；研报返回过 `mark_terms`；`advisor_plain_language.md` 升级；词典补录 | friendly 档新研报无未解释术语连排；术语可弹窗；friendly/professional 缓存不串 |
 | **S2** | 专业/普通一键切换 | `report_plain_versions` 缓存表 + `POST /research/reports/{id}/plain` + 前端双态按钮 + 失败降级（显示专业版+提示） | 首次 <10s、二次 <200ms；失败不阻塞 |
-| **S3** | 全域通俗化扫尾 | 简报/体检补 reading_mode；持仓盈亏/事件日历/筛选器静态规则白话；`partial` 文案翻新；风险问卷（5 题自动定档 risk_tolerance）；告警白话+下一步 | 九域过新手视角 checklist；零技术黑话 |
+| **S3** | 全域通俗化扫尾 | 简报/体检补 reading_mode；持仓盈亏/事件日历静态规则白话；`partial` 文案翻新；风险问卷（5 题自动定档 risk_tolerance）；告警白话+下一步 | 九域过新手视角 checklist；零技术黑话 |
 | **S4** | 引导与信任 | 新手带练 Onboarding（demo 标的走一遍流程）；场景化知识卡片 | 新用户 5 分钟出第一份看得懂的研报 |
 
 ## 九、工程
@@ -494,14 +488,13 @@ type Thesis = {
 uv run uvicorn stockresearch.api.app:app --reload --host 127.0.0.1 --port 8000 --app-dir src
 cd web && npm run dev   # :5174
 uv run pytest && cd web && npm run build
-
-# 桌面壳（需先 npm run build 前端；本机已装 Rust + uv）
-cd desktop && npm install && npm run tauri dev
 ```
 
 ## 九·五、北极星路线图（V10.27 起）
 
 两个北极星（§一）对应的功能路线。所有功能须能回溯到其中一个北极星，否则不做。
+
+**V10.31**：未完成项暂停，不在本仓继续排期。已落地能力保持可用。
 
 ### Phase 12 · 预测闭环（北极星一：预测准确率）🚧 12a 已落地
 
@@ -512,16 +505,16 @@ cd desktop && npm install && npm run tauri dev
 | **12c 白话复盘** ✅ | 到期评分后一键生成 2~3 句白话复盘（判断对错 + 当时维度得分解释 + 认知教训），`review_text` 缓存；接口 `POST /predictions/{id}/review` | 12a + 词库 | 到期复盘可一键生成白话解释 |
 | **12d 归因学习** 🚧 观察性已落地 | 预测快照存四维得分；`GET /predictions/attribution` 按维度分档统计命中率（高分档 vs 低分档）——**观察性展示，暂不自动改权重**（可解释性优先） | 12a 数据 + scoring | 维度高分档与低分档命中率可见 |
 | **12e 假设自动验证** ✅ | `thesis_verifications` 表（迁移 008）+ deep 档研报自动创建验证计划；worker 到期用 qfq 日线判「主张受挑战/未被证伪」；研报卡 ThesisBlock 回写验证状态；`GET /predictions/thesis` | Thesis schema + hypothesis_verify | deep 档主张到期自动验证，无需手动点按 |
-| **12f Market Regime** | 市场状态标签（趋势/震荡/风险偏好），结论附"同 regime 历史样本命中率" | Impact/四维 | 研报结论带 regime 标注与同 regime 统计 |
+| **12f Market Regime** | 市场状态标签（趋势/震荡/风险偏好），结论附"同 regime 历史样本命中率" | Impact/四维 | 研报结论带 regime 标注与同 regime 统计。**V10.31 暂停** |
 
 ### Phase 13 · 金融教育（北极星二：非专业人士可理解）🚧 13a/13b 已落地
 
 | 子项 | 说明 | 复用资产 | 验收 |
 |------|------|----------|------|
-| **13a 场景化知识卡片** ✅ | 上下文感知教学：用户看 PE 分位/动量/筛选命中时，零点击自动解释"这是什么、为什么重要、对回报意味着什么"；解释机制不给结论 | 词库 125 条 + 白话化管线 | 三类高发场景（估值分位/动量/风险敞口）出现即解释；不重复刷屏 |
+| **13a 场景化知识卡片** ✅ | 上下文感知教学：用户看 PE 分位/动量等因子标签时，零点击自动解释"这是什么、为什么重要、对回报意味着什么"；解释机制不给结论 | 词库 125 条 + 白话化管线 | 三类高发场景（估值分位/动量/风险敞口）出现即解释；不重复刷屏 |
 | **13b Counterfactual 教学** ✅ | "假设你当时……"——用用户真实持仓/历史事件演示概念（回撤/波动/估值），绑定用户自己的数字 | 日线仓 + 事件研究 | 任意持仓可生成一段历史情景教学 |
-| **13c 新手投资日历** | 财报季/解禁/降息窗口前，简报自动附"为什么这些日子重要"白话段 | 事件日历 | 简报在关键日期前含教学段 |
-| **13d 概念学习路径** | 按持仓/自选生成概念清单与递进路径（估值→PE→分位→市净率），学完打勾；词库从平铺字典升级为路径 | 词库 | 新用户可沿路径完成 ≥5 个概念 |
+| **13c 新手投资日历** | 财报季/解禁/降息窗口前，简报自动附"为什么这些日子重要"白话段 | 事件日历 | **V10.31 暂停** |
+| **13d 概念学习路径** | 按持仓/自选生成概念清单与递进路径（估值→PE→分位→市净率），学完打勾；词库从平铺字典升级为路径 | 词库 | **V10.31 暂停** |
 
 **北极星判据**：新功能提案须回答"提升预测可验证性？或提升非专业人士可理解性？"两者皆否则不进路线图。埋点统计（V10.26）作为北极星达成度的量化观测。
 
@@ -529,6 +522,13 @@ cd desktop && npm install && npm run tauri dev
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| **V10.36** | 2026-09-26 | 三处「显示骗人」缺陷修复（不加功能，只让界面所说的等于实际发生的）：①**风险体检失败不再报「分析完成」**——`hooks/useRiskCheckup.ts` 落终态前先分辨成败：SSE `error` 事件、抛出的异常、流提前结束（没有 `done` 载荷）三种都记为失败，终态标签改写 `chat.analysisFailed`（注：`StreamFeed` 只在 live 时渲染状态行，所以这条标签本来就不上屏——真正看得见的修复是下面两件事）；失败原因同时进新增状态 `riskError`，由 `RiskPanel` 顶部以常驻 `.error` 行显示（原先只有一枚 4 秒自动消失的 toast）；体检失败时不再渲染「🟢 低」等级药丸（0 告警 + 分析完成 会被读成 组合很安全）；被新一次体检取代的过期运行不再覆盖在跑运行的加载态与终态。`compute_quant_metrics` 兜底返回空时，面板补一行「量化指标未取到…不代表组合没有风险」，不再静默隐藏 VaR／预期损失／压力测试。②**演示模式（Mock 模型）挂上常驻标注**——`isLlmConfiguredLocally()` 在 useMock 时返回 true 会跳过配置门禁，而界面没有任何地方说明 AI 文本是内置示例；新增 `DemoModeBanner`（表头下方常驻条），由 `useLlmInit` 统一探测「本地 useMock 或服务端 server_use_mock」，保存设置后重新探测，避免刚勾上 Mock 却没标注。③**定时输出写清前提**——UI 从未提到 worker 进程，却承诺「每日 09:05／11:35／15:35 自动生成」「到期自动评分」；`lists.briefingEmpty`、`settings.predictionHint`、`settings.predictionEmpty`、`card.thesisPending`、`settings.notificationsHint` 改为显式说明由独立后台任务进程执行、只启动 API 不会运行（并给出 `uv run python -m stockresearch worker`）。顺带清掉零引用文案：V10.35 关开关遗留的 `portfolio.autoBriefing`／`autoBriefingHint`（zh+en），与 V10.33 删字段遗留的 `risk.calmar`／`infoRatio`／`sectorWeights`。**明确未做**：worker 存活检测（需要新的运行时探针，宁可在文案里说清前提也不假装知道状态）；copilot 同步路径 `useChatExecution` 的同类终态问题（后端 45 秒超时与前端 30 秒截断，属第二组）；`streamEvents.ts` 的 `streamError` 字段仍被硬置 null（当前无读者，体检错误改由 hook 自行捕获）。门禁：pytest 734 passed／3 skipped、vitest 112 passed、tsc、`npm run build`、eslint 0 error、prettier 全绿；后端逻辑零改动 |
+| **V10.35** | 2026-09-26 | 断点续传废弃 + 简报定时开关下线 + 实验室首批两件套删除：①**流式断点续传整体废弃**（决定"后期再做"，不留半截）——删 `services/stream_checkpoint.py`、`GET /chat/checkpoint/{id}`、以及流式循环里每轮写库的逻辑（连带只为写断点而存在的 `in_skill` 标记）；`Conversation` 模型去掉 `checkpoint` 字段，**历史迁移 001 与旧库里的该列保留不动**（不擅自对 `main.db` 做 drop column 这种不可逆操作）。此后每轮对话少一次无读者的数据库写入。②**简报定时开关两条路由删除**（`GET/PUT /briefing/schedule`）——前端从未渲染该开关，且写入的是 API 进程内的调度器对象、真正跑 cron 的 worker 看不见，属于拨了不响的假开关；连带删 `BriefingScheduleStatus` 与调度器上已无人可调的 `set_enabled`。**简报生成本身与 worker 定时任务不受影响**。③**量化实验室拆掉两件只存在于设置页的**：研究信号回测（`GET /research/signal-backtest` + `compute_signal_backtest` + 设置页整块展示 + 前端类型与文案 + 相关测试）与事件研究（`GET /research/event-study` 与 `/event-study/batch` + 设置页两个按钮及结果区 + 文案）。`services/signal_backtest.py` 瘦身为「事后核对 + 三个被别处复用的日期/收益工具」，其 6 个只为回测而存在的内部函数一并删除；`event_study.py` **保留**（聊天深度分析 `impact.py` 在用）。④AGENTS.md 诊断入口去掉已不存在的断点查询端点。**实验室剩余三件未动**（复盘时间线、假设验证、事后核对）——它们在主屏还有活入口，见 §十 待决说明 |
+| **V10.34** | 2026-09-26 | 下线研报「导出 PDF / 导出 Markdown」：①4 条路由删除——`POST /research/export/{markdown,pdf}`（卡片内按内存载荷下载）与 `GET /research/reports/{id}/{markdown,pdf}`（设置→报告列表按 ID 下载）；②`services/report_export.py` 由 458 行降到 165 行，删 `report_to_markdown`、`report_to_pdf`、`_resolve_cjk_font` 及仅服务于 Markdown 排版的 5 个分段渲染器；③前端删两处入口（轻研报卡片两个按钮、设置→报告列表两个按钮）+ 4 个 api 方法 + 下载/导出文案，并改掉报告列表提示语里"可导出 Markdown 或 PDF"一句（避免指向已消失的功能）；④依赖收口——`fpdf2` 从 `pyproject.toml` 移除，`uv.lock` 净减 135 行、无新增；⑤CLI `research export --format` 去掉 `md` 选项。**保留**：JSON 导出与 CSV 因子导出（`report_machine_payload` 全量字段不变），deep 分析的 impact/pricing/thesis 三段改由 JSON 路径覆盖；删掉的 8 个 Markdown 断言在 JSON 侧均有等价用例 |
+| **V10.33** | 2026-09-26 | 清「UI 退场、后端没跟」残留（只删既有界面退场后遗留的死口，不动半成品）：①**11 条零调用端点下线**——单股同步研报 `GET /research/analyze`、同步风险体检 `POST /risk/checkup`、图表叠加层 `GET /market/overlays`（前端已本地重算）、同步行业研报 `POST /research/industry`、新建持仓 `POST /portfolio/holdings` 与 `POST /portfolio/holdings/confirm`（加持仓实际走 `/holdings/transactions`，同路径 GET 保留）、术语表旧别名 `GET /settings/glossary`（活路径是 `/glossary`）、东财研报与公司公告两个整路由器（4 条）；②**前端残留**——路由选择卡片（后端 `route_plan.py` 早于 #19 删除，组件/类型/`stream.route.*` 文案/`chat.route*` 四个无引用 key/route-choice CSS 一直没清）、`executionPreference` 执行方式旋钮（前后端通路完整但从未有组件传值）、风险三个不渲染字段（卡玛比率/信息比率/板块权重，`4c3fd7a` 曾在前端出现后退出）；③**随之孤立即删**——`agents/industry/research.py`、两个 provider 的 `fetch_latest_for_symbols`、`get_glossary` 别名、`HoldingConfirmCreate`；④测试：4 处纯死端点用例删除，7 处改指存活路径（加持仓/合并/手数换算/交易日拦截），断言强度不降。**明确未动**：流式断点续传、对比表导出 CSV、简报定时开关（三者属"功能没做完"不是死代码）、`/alerts/check` 与 sector 回填（运维口）、`plan_execute` 模式本身。**遗留待决**：自动路由 `resolve_execution_mode` 的唯一调用点原挂在 `execution_preference=auto/preset` 分支内，旋钮删除后 `plan_execute` 已无任何入口（493 行 + 2 个测试文件在跑但线上不可达），砍或补入口需单独拍板 |
+| **V10.32** | 2026-09-26 | 砍掉因子筛选器（V10.19 引入）：删 `POST /portfolio/screen`、`services/screener.py`、`Screen*` 四个 schema、市场 Tab「因子筛选」折叠块与四个预设（低估值/正动量/低波动/组合）、`screen*` 文案、`factor_screen` 埋点键、相关 CSS 与测试。**长期纪律入冻结横幅**：本项目不做任何因子挖掘与因子筛选。保留项未受影响——`services/factors/` 数值因子仍供研报「数值因子」条与证据覆盖清单使用（非筛选用途）；组合事件日历（`GET /portfolio/events`）不变 |
+| **V10.31** | 2026-09-13 | 维护冻结：停更功能，新工作去 MQT；本仓只修阻塞缺陷；明确不做定时/每日自动四维研报（token）；Phase 12 未完成项与 13c/13d 暂停；写明预测评分依赖 worker |
+| **V10.30** | 2026-09-13 | 交付收敛为网页端：删除 Tauri 桌面壳（`desktop/`）；应用图标迁至 `web/public/app-icon.png`；Phase 8 标为已撤销；明确不做 Tauri / Electron / 原生客户端 |
 | **V10.29** | 2026-08-10 | Agent 目录 + 简单组合优化：①新增 §4.2 Agent 目录——desk 分类法（研究/风控/资讯/对话编排/教育/组合）梳理全部 agent/skill/服务及触发入口，对照 Fincept 的 desk 组织；新增纪律：agent 须回溯北极星、desk 单一切入点、删除不留残余（清理 `master_commentary` 空目录残留）；②§4.1 非范围修订——「组合优化」从非范围移出，改「简单组合优化已落地，衍生品/固收/因子模型不做」；③后端 `services/portfolio_optimizer.py`——纯 Python（无 numpy）三预设：最小波动（坐标下降）/风险平价（1/σ 反波动率）/均衡（夏普加权，负收益归零，超单票上限记现金权重），long-only、单票 ≤40%、qfq 日线按共同交易日对齐估计协方差；④API `POST /portfolio/optimize`（持仓∪自选 ≤8，当前权重=持仓市值占比）+ 白话解释 + 免责声明；⑤前端驾驶舱「组合优化参考」折叠块（三方法切换/权重对比表/波动与收益对照）；⑥test：服务 12 + API 4 + 前端 3 全绿（后端 716、前端 109） |
 | **V10.28** | 2026-08-10 | Phase 13b Counterfactual 教学：①后端 `services/counterfactual_teaching.py` 规则生成三段白话教学（回撤=峰值→谷值最大回撤 + 持仓金额换算、波动=年化波动 + 最惨单日 + 金额换算、估值=PE 历史极值 + 分位 → 中位反事实账面对账），全部绑定用户持仓金额（成本价×手数×100）；②估值源扩展——`_valuation_from_series` 暴露 `pe_min/pe_max`（复用既有 series，不新增请求）+ mock 同步；③API `POST /portfolio/counterfactual`（≤4 标的，持仓取真实金额、非持仓用 1 万演示、非法代码跳过）返回层接词库 `mark_terms`（受 `enable_glossary` 开关）；④前端驾驶舱「假设你当时……（情景教学）」折叠块——按持仓金额取 Top4 懒加载、逐段 `<details>` 展开、`partial` 降级文案；⑤教机制不给结论：全部为历史数据事实陈述 + 概念解释，无预测；⑥test：13 后端（服务 10 + API 3）+ 4 前端全绿 |
 | **V10.27** | 2026-08-07 | 北极星重塑：①§一定位改写——两个北极星指标（预测准确率 · 金融教育），证据链/验证引擎/词库降为实现手段；②新增 §九·五 北极星路线图——Phase 12 预测闭环（预测日记/准确率仪表盘/校准/归因学习/假设自动验证/regime）、Phase 13 金融教育（场景化卡片/counterfactual/新手日历/概念路径）；③新增"北极星判据"——新功能必须回溯到一个北极星 |

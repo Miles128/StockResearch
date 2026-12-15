@@ -12,7 +12,6 @@ export const EVENT_KEYS = {
   termPopover: "term_popover",
   batchResearch: "batch_research",
   timelineView: "timeline_view",
-  factorScreen: "factor_screen",
   alertsView: "alerts_view",
   plainToggle: "plain_toggle",
   watchlistAdd: "watchlist_add",

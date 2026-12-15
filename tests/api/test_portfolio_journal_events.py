@@ -1,10 +1,9 @@
-"""Decision journal (trade→report link), event calendar, factor screener."""
+"""Decision journal (trade→report link) and event calendar."""
 
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 
-from stockresearch.core.schemas import NumericFactorOut
 from stockresearch.db.models import ResearchReport
 
 
@@ -84,63 +83,3 @@ def test_events_empty_universe(client: TestClient) -> None:
     body = resp.json()
     assert body["events"] == []
     assert body["message"]
-
-
-def _fake_factor(key: str, value: float | None) -> NumericFactorOut:
-    return NumericFactorOut(key=key, label=key, value=value, unit="%")
-
-
-def test_screener_filters_by_conditions(client: TestClient, monkeypatch) -> None:
-    from stockresearch.services import screener
-
-    _buy(client, symbol="600519")
-    _buy(client, symbol="000858", name="五粮液")
-
-    async def _fake_factors(symbol, *, factor_keys=None):
-        if symbol == "600519":
-            factors = [_fake_factor("momentum_20d", 5.0), _fake_factor("pe_percentile", 20.0)]
-        else:
-            factors = [_fake_factor("momentum_20d", -3.0), _fake_factor("pe_percentile", 80.0)]
-        return factors, None
-
-    monkeypatch.setattr(screener, "compute_numeric_factors", _fake_factors)
-
-    resp = client.post(
-        "/api/v1/portfolio/screen",
-        json={
-            "universe": "holdings",
-            "conditions": [
-                {"key": "momentum_20d", "op": ">", "value": 0},
-                {"key": "pe_percentile", "op": "<=", "value": 30},
-            ],
-        },
-    )
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["scanned"] == 2
-    assert body["skipped"] == 0
-    assert [h["symbol"] for h in body["hits"]] == ["600519"]
-    assert body["hits"][0]["factors"]["momentum_20d"] == 5.0
-
-
-def test_screener_skips_missing_factors(client: TestClient, monkeypatch) -> None:
-    from stockresearch.services import screener
-
-    _buy(client)
-
-    async def _fake_factors(symbol, *, factor_keys=None):
-        return [_fake_factor("momentum_20d", None)], None
-
-    monkeypatch.setattr(screener, "compute_numeric_factors", _fake_factors)
-
-    resp = client.post(
-        "/api/v1/portfolio/screen",
-        json={
-            "universe": "holdings",
-            "conditions": [{"key": "momentum_20d", "op": ">", "value": 0}],
-        },
-    )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["hits"] == []
-    assert body["skipped"] == 1

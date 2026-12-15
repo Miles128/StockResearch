@@ -97,7 +97,7 @@ def test_cache_hit_marks_terms_inside_output_style_scope() -> None:
 
     from stockresearch.api.routes import research
 
-    src = inspect.getsource(research.analyze_stock)
+    src = inspect.getsource(research.analyze_stock_stream)
     assert "output_style_scope(" in src
     assert "custom_glossary" in src
 

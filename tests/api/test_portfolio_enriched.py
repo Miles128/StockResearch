@@ -36,15 +36,21 @@ def test_holdings_enriched_includes_quote_and_pnl(
     monkeypatch.setattr(BatchQuoteProvider, "get_quotes", fake_get_quotes)
     monkeypatch.setattr(cal_mod, "_load_trading_days", lambda: frozenset({_BUY}))
     create = client.post(
-        "/api/v1/portfolio/holdings",
+        "/api/v1/portfolio/holdings/transactions",
         json={
-            "query": "600519",
-            "cost_price": 1600.0,
-            "quantity": 100,
-            "buy_date": _BUY.isoformat(),
+            "transactions": [
+                {
+                    "side": "buy",
+                    "symbol": "600519",
+                    "name": "贵州茅台",
+                    "cost_price": 1600.0,
+                    "lots": 1,
+                    "trade_date": _BUY.isoformat(),
+                }
+            ]
         },
     )
-    assert create.status_code == 200
+    assert create.status_code == 200, create.text
 
     resp = client.get("/api/v1/portfolio/holdings/enriched")
     assert resp.status_code == 200

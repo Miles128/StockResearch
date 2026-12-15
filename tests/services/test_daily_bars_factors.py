@@ -7,7 +7,6 @@ import pytest
 from stockresearch.db.models import DailyBar
 from stockresearch.services.daily_bars import load_bars, upsert_bars
 from stockresearch.services.factors import compute_numeric_factors
-from stockresearch.services.signal_backtest import _factor_tilt
 
 
 def test_upsert_and_load_daily_bars(db_session) -> None:
@@ -169,36 +168,3 @@ def test_upsert_rejects_adj_mix_by_replacing(db_session) -> None:
     assert adj == "qfq"
     assert len(loaded) == 1
     assert loaded[0]["close"] == 11.0
-
-
-def test_factor_tilt_from_payload() -> None:
-    assert _factor_tilt({"factors": [{"key": "momentum_20d", "value": 8.0}]}) == "bullish"
-    assert _factor_tilt({"factors": [{"key": "momentum_20d", "value": -8.0}]}) == "bearish"
-    assert _factor_tilt({"factors": [{"key": "pe_percentile", "percentile": 0.2}]}) == "bullish"
-
-
-def test_factor_tilt_high_vol_suppresses_mild_momentum() -> None:
-    # Mild momentum + high vol → no tilt
-    assert (
-        _factor_tilt(
-            {
-                "factors": [
-                    {"key": "momentum_20d", "value": 6.0},
-                    {"key": "volatility_20d", "value": 55.0},
-                ]
-            }
-        )
-        is None
-    )
-    # Strong momentum + high vol → still bullish
-    assert (
-        _factor_tilt(
-            {
-                "factors": [
-                    {"key": "momentum_20d", "value": 10.0},
-                    {"key": "volatility_20d", "value": 55.0},
-                ]
-            }
-        )
-        == "bullish"
-    )

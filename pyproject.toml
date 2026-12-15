@@ -13,7 +13,6 @@ dependencies = [
     "akshare>=1.16.0",
     "efinance>=0.5.0",
     "tushare>=1.4.0",
-    "fpdf2>=2.8.0",
     "slowapi>=0.1.9",
     "apscheduler>=3.10.0",
 ]

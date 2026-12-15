@@ -1,4 +1,4 @@
-import type { AgentStreamEvent, RouteChoiceCardData, RouteChoiceOption } from "./api";
+import type { AgentStreamEvent } from "./api";
 import type { TParams } from "./i18n";
 import { localizeAgentDisplay, localizePositionAction, localizeVoteLabel } from "./uiLabels";
 
@@ -95,15 +95,6 @@ export function localizeAgentName(agentId: string, fallback: string, t: TFn): st
   return localizeAgentDisplay(agentId, fallback, t);
 }
 
-export function translateRouteReason(data: RouteChoiceCardData, t: TFn): string {
-  const key = data.reason_key;
-  if (key) {
-    const translated = t(`stream.${key}`, (data.reason_params ?? {}) as TParams);
-    if (translated !== `stream.${key}`) return translated;
-  }
-  return data.message ?? "";
-}
-
 export function normalizeStreamEvent(event: AgentStreamEvent, t: TFn): AgentStreamEvent {
   if (event.type === "status" && (event.message_key || event.message)) {
     return { ...event, message: translateStatusEvent(event, t) };
@@ -143,25 +134,4 @@ export function normalizeStreamEvent(event: AgentStreamEvent, t: TFn): AgentStre
     return next;
   }
   return event;
-}
-
-export function translateRouteOption(
-  opt: RouteChoiceOption,
-  t: TFn,
-): {
-  label: string;
-  description: string;
-} {
-  const labelParams = (opt.label_params ?? {}) as TParams;
-  const descParams = (opt.description_params ?? {}) as TParams;
-  if (opt.label_key) {
-    const mode = String(labelParams.mode ?? "");
-    if (mode) labelParams.mode = t(`stream.routeMode.${mode}`);
-    const label = t(`stream.${opt.label_key}`, labelParams);
-    const description = opt.description_key
-      ? t(`stream.${opt.description_key}`, descParams)
-      : (opt.description ?? "");
-    return { label, description };
-  }
-  return { label: opt.label ?? "", description: opt.description ?? "" };
 }

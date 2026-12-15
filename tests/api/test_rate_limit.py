@@ -16,7 +16,7 @@ def test_chat_rate_limit_returns_429(client, db_session) -> None:
     db_session.add(user)
     db_session.commit()
 
-    payload = {"message": "你好", "execution_preference": "react", "enable_debate": False}
+    payload = {"message": "你好", "enable_debate": False}
     for i in range(10):
         resp = client.post("/api/v1/chat", json=payload)
         assert resp.status_code == 200, f"request {i + 1}: {resp.text}"

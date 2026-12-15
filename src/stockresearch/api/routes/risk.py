@@ -7,7 +7,6 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from stockresearch.agents.risk.engine import run_risk_checkup
 from stockresearch.agents.risk.stream import run_risk_checkup_stream
 from stockresearch.api.deps import get_current_user
 from stockresearch.api.llm_deps import llm_from_headers
@@ -99,31 +98,6 @@ def risk_checkup_history(
         for row in rows
     ]
     return RiskCheckupHistoryOut(items=items, total_checks=len(items))
-
-
-@router.post("/checkup", response_model=RiskCheckupOut)
-async def risk_checkup(
-    payload: RiskCheckupRequest = Body(default_factory=RiskCheckupRequest),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-    llm: LLMClient = Depends(llm_from_headers),
-) -> RiskCheckupOut:
-    holdings = db.query(Holding).filter(Holding.user_id == user.id).all()
-    settings = get_mode_settings(db, user.id)
-    with output_style_scope(
-        reading_mode=payload.reading_mode,
-        locale=payload.output_locale,
-    ):
-        result = await run_risk_checkup(
-            holdings,
-            llm=llm,
-            enable_llm_analysis=_llm_analysis_on(payload),
-            mode_settings=settings,
-        )
-        persist_alerts(db, user.id, result)
-        # 返回层词库标注（不污染 DB 原文）
-        result = _mark_risk_result(result)
-    return result
 
 
 @router.post("/checkup/stream")

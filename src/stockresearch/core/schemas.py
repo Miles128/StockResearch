@@ -53,21 +53,6 @@ class StockLookupOut(BaseModel):
     normalized_query: str
 
 
-class HoldingConfirmCreate(BaseModel):
-    symbol: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
-    name: str = Field(min_length=1, max_length=50)
-    cost_price: float = Field(gt=0)
-    lots: int = Field(gt=0, le=100000)
-    sector: str = Field(default="未知", max_length=50)
-    buy_date: date | None = Field(default=None, description="买入日期")
-    note: str | None = Field(default=None, max_length=500, description="决策备注")
-
-    @model_validator(mode="after")
-    def check_buy_date(self) -> "HoldingConfirmCreate":
-        validate_buy_date(self.buy_date)
-        return self
-
-
 class HoldingTransactionItem(BaseModel):
     side: Literal["buy", "sell"]
     symbol: str | None = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
@@ -191,32 +176,6 @@ class PortfolioEventsOut(BaseModel):
     days: int
     period: str | None = None
     partial: bool = False
-    message: str | None = None
-
-
-class ScreenCondition(BaseModel):
-    key: Literal["momentum_20d", "volatility_20d", "pe_percentile"]
-    op: Literal["<=", "<", ">=", ">"]
-    value: float = Field(description="因子阈值；分位类因子用百分数（如 30 表示 30%）")
-
-
-class ScreenRequest(BaseModel):
-    universe: Literal["holdings", "watchlist", "all"] = "watchlist"
-    conditions: list[ScreenCondition] = Field(min_length=1, max_length=6)
-
-
-class ScreenHit(BaseModel):
-    symbol: str
-    name: str
-    sector: str | None = None
-    scope: Literal["holding", "watchlist"] = "watchlist"
-    factors: dict[str, float | None] = {}
-
-
-class ScreenOut(BaseModel):
-    hits: list[ScreenHit] = []
-    scanned: int = 0
-    skipped: int = 0
     message: str | None = None
 
 
@@ -545,13 +504,10 @@ class PortfolioMetricsOut(BaseModel):
     concentration_ratio: float = Field(description="行业集中度")
     concentration_sector: str | None = Field(default=None, description="集中行业")
     individual_drawdowns: list[dict[str, object]] = Field(default_factory=list)
-    calmar_ratio: float = Field(default=0.0, description="Calmar比率")
-    information_ratio: float = Field(default=0.0, description="信息比率")
     max_loss_1d: float = Field(default=0.0, description="单日最大可能损失(元)")
     max_loss_1d_pct: float = Field(default=0.0, description="单日最大可能损失(%)")
     expected_loss: float = Field(default=0.0, description="期望损失EL(元)")
     expected_loss_pct: float = Field(default=0.0, description="期望损失EL(%)")
-    sector_weights: list[dict[str, object]] = Field(default_factory=list)
     top_holding_weight: float = Field(default=0.0, description="最大个股权重")
     top_holding_symbol: str | None = None
     top_holding_name: str | None = None
@@ -673,7 +629,6 @@ class ChatRequest(BaseModel):
         default=None, min_length=6, max_length=6, pattern=r"^\d{6}$"
     )
     confirmed_name: str | None = Field(default=None, min_length=1, max_length=50)
-    execution_preference: Literal["react", "plan_execute", "preset", "auto"] | None = None
 
 
 class CardPayload(BaseModel):
@@ -909,53 +864,6 @@ class BriefingRecordOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class BriefingScheduleStatus(BaseModel):
-    enabled: bool
-    premarket_time: str = "09:05"
-    intraday_time: str = "11:35"
-    postmarket_time: str = "15:35"
-    morning_time: str = "09:05"
-    closing_time: str = "15:35"
-    timezone: str = "Asia/Shanghai"
-
-
-class SignalBacktestHorizon(BaseModel):
-    days: int
-    sample_count: int
-    bullish_count: int
-    bearish_count: int
-    bullish_avg_return_pct: float | None = None
-    bearish_avg_return_pct: float | None = None
-    bullish_median_return_pct: float | None = None
-    bearish_median_return_pct: float | None = None
-    bullish_positive_rate_pct: float | None = None
-    bearish_negative_rate_pct: float | None = None
-    # 偏多均涨 − 偏空均涨：方向可分性（正值表示偏多事后更强）
-    spread_avg_return_pct: float | None = None
-    bias_bullish_avg_return_pct: float | None = None
-    bias_bearish_avg_return_pct: float | None = None
-    factor_tilt_bullish_avg_return_pct: float | None = None
-    factor_tilt_bearish_avg_return_pct: float | None = None
-
-
-class SignalBacktestOut(BaseModel):
-    """Research-signal verification stats (not a strategy backtester)."""
-
-    horizons: list[SignalBacktestHorizon]
-    disclaimer: str
-    label: str = "研究信号验证"
-    notes: list[str] = Field(default_factory=list)
-    sample_bias_note: str = "样本来自本机历史研报，存在选择偏差；未计入交易成本与冲击成本。"
-    unique_symbols: int = 0
-    bias_sample_count: int = 0
-    factor_tilt_sample_count: int = 0
-    point_in_time: bool = True
-    pit_note: str = (
-        "点-in-time：验证仅使用报告落库时保存的 bias/factors 快照 + 之后的前复权日线；"
-        "不重拉事后财务。"
-    )
-
-
 class ReportPostHocHorizon(BaseModel):
     days: int
     return_pct: float | None = None
@@ -1060,19 +968,6 @@ class EventStudyOut(BaseModel):
     disclaimer: str = DISCLAIMER
     as_of: str | None = None
     point_in_time: bool = True
-
-
-class EventStudyBatchRequest(BaseModel):
-    symbols: list[str] = Field(default_factory=list, max_length=8)
-    event_filter: Literal["earnings", "risk", "all"] = "earnings"
-
-
-class EventStudyBatchOut(BaseModel):
-    items: list[EventStudyOut] = Field(default_factory=list)
-    event_filter: str = "earnings"
-    as_of: str | None = None
-    notes: list[str] = Field(default_factory=list)
-    disclaimer: str = DISCLAIMER
 
 
 class CounterfactualSegmentOut(BaseModel):
@@ -1202,11 +1097,6 @@ class MemorySearchHit(BaseModel):
 class MemorySearchOut(BaseModel):
     query: str
     hits: list[MemorySearchHit]
-
-
-class StreamCheckpointOut(BaseModel):
-    session_id: str
-    checkpoint: dict[str, object] | None = None
 
 
 class LlmUsageOut(BaseModel):

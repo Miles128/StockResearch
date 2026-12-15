@@ -51,22 +51,15 @@ export function LightResearchCard({
         expandHints: researchExpandHintsFromReport(report),
       });
 
-  async function handleDownload(kind: "md" | "pdf" | "json" | "csv") {
+  async function handleDownload(kind: "json" | "csv") {
     setDownloadError(null);
     setDownloading(kind);
     recordEvent(EVENT_KEYS.exportReport);
     try {
       if (kind === "json") {
         await api.exportReportJson(report);
-      } else if (kind === "csv") {
-        await api.exportReportCsv(report);
-      } else if (report.id != null) {
-        if (kind === "md") api.downloadReportMarkdown(report.id);
-        else api.downloadReportPdf(report.id);
-      } else if (kind === "md") {
-        await api.exportReportMarkdown(report);
       } else {
-        await api.exportReportPdf(report);
+        await api.exportReportCsv(report);
       }
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : t("card.downloadFailed"));
@@ -135,22 +128,6 @@ export function LightResearchCard({
           <span className="muted">{t("card.formalView")}</span>
         )}
         <div className="light-research-download">
-          <button
-            type="button"
-            className="example-chip"
-            disabled={downloading != null}
-            onClick={() => void handleDownload("md")}
-          >
-            {downloading === "md" ? t("card.downloading") : t("card.downloadMd")}
-          </button>
-          <button
-            type="button"
-            className="example-chip"
-            disabled={downloading != null}
-            onClick={() => void handleDownload("pdf")}
-          >
-            {downloading === "pdf" ? t("card.downloading") : t("card.downloadPdf")}
-          </button>
           <button
             type="button"
             className="example-chip"

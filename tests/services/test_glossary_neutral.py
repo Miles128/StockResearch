@@ -1,7 +1,11 @@
 """Tests for glossary, neutral_guard, and balance_check services."""
 
 from stockresearch.agents.orchestrator.balance_check import check_balance
-from stockresearch.services.glossary import clear_glossary_cache, get_glossary, mark_terms
+from stockresearch.services.glossary import (
+    clear_glossary_cache,
+    get_builtin_glossary,
+    mark_terms,
+)
 from stockresearch.services.neutral_guard import (
     apply_ban_filter,
     apply_tone_calibration,
@@ -16,14 +20,14 @@ class TestGlossary:
         clear_glossary_cache()
 
     def test_glossary_loads(self):
-        g = get_glossary()
+        g = get_builtin_glossary()
         assert len(g) > 30  # at least 30 terms in the JSON
         assert "PE" in g
         assert "ROE" in g
         assert "VaR" in g
 
     def test_term_has_required_fields(self):
-        g = get_glossary()
+        g = get_builtin_glossary()
         pe = g["PE"]
         assert pe.short == "市盈率"
         assert pe.en == "Price-to-Earnings Ratio"

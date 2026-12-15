@@ -32,7 +32,6 @@ class Orchestrator:
         mode_settings: ModeSettingsOut | None = None,
         confirmed_symbol: str | None = None,
         confirmed_name: str | None = None,
-        execution_preference: str | None = None,
     ) -> ChatResponse:
         sid = session_id or str(uuid.uuid4())
         # Reset BEFORE prepare_chat_turn / prepare_chat_history: both may call the
@@ -69,7 +68,6 @@ class Orchestrator:
             history=history,
             confirmed_symbol=confirmed_symbol,
             confirmed_name=confirmed_name,
-            execution_preference=execution_preference,
             user_context=user_context,
             scope=prepared.scope,
             session_id=sid,

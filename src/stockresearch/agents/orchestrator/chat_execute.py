@@ -79,13 +79,12 @@ async def execute_chat_turn(
     history: list[dict[str, str]] | None = None,
     confirmed_symbol: str | None = None,
     confirmed_name: str | None = None,
-    execution_preference: str | None = None,
     user_context: ChatUserContext | None = None,
     scope: ChatContextScope | None = None,
     on_progress: ProgressCallback | None = None,
     session_id: str | None = None,
 ) -> ChatExecuteResult:
-    """Run one chat turn — ReAct skills, plan-execute, or risk shortcut."""
+    """Run one chat turn — ReAct skills or risk shortcut."""
     msg = message.strip()
     turn_scope = scope or await build_chat_context_scope(
         msg,
@@ -127,17 +126,6 @@ async def execute_chat_turn(
         on_progress=on_progress,
         trace_id=session_id,
     )
-    if execution_preference == "plan_execute":
-        return await _run_plan_execute_sync(ctx)
-    if execution_preference in ("auto", "preset"):
-        from stockresearch.agents.orchestrator.complexity import (
-            ComplexityResult,
-            resolve_execution_mode,
-        )
-
-        routed = resolve_execution_mode(msg, enable_debate=debate_on)
-        if routed == ComplexityResult.PLAN_EXECUTE:
-            return await _run_plan_execute_sync(ctx)
     return await _run_react_sync(ctx)
 
 

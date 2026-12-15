@@ -153,23 +153,3 @@ class ResearchReportProvider:
     ) -> list[ResearchReportItem]:
         result = await self.fetch_reports_result(symbol, name, limit=limit)
         return list(result.items)
-
-    async def fetch_latest_for_symbols(
-        self,
-        symbol_pairs: list[tuple[str, str]],
-        *,
-        per_symbol_limit: int = 5,
-    ) -> list[ResearchReportItem]:
-        """批量并行拉取多只股票的研报，按发布时间倒序合并。"""
-        tasks = [
-            asyncio.create_task(self.fetch_reports(symbol, name, limit=per_symbol_limit))
-            for symbol, name in symbol_pairs[:10]
-        ]
-        items: list[ResearchReportItem] = []
-        if tasks:
-            batches = await asyncio.gather(*tasks, return_exceptions=True)
-            for batch in batches:
-                if isinstance(batch, list):
-                    items.extend(batch)
-        items.sort(key=lambda x: x.publish_date, reverse=True)
-        return items

@@ -31,7 +31,6 @@ async def test_sync_and_stream_match_for_react_chat(db_session: Session) -> None
         sync = await Orchestrator(db_session).run(
             user.id,
             message,
-            execution_preference="react",
             enable_debate=False,
         )
         events = [
@@ -40,7 +39,6 @@ async def test_sync_and_stream_match_for_react_chat(db_session: Session) -> None
                 db_session,
                 user.id,
                 message,
-                execution_preference="react",
                 enable_debate=False,
             )
         ]
@@ -105,7 +103,6 @@ async def test_stream_emits_single_final_done(db_session: Session) -> None:
             db_session,
             user.id,
             "你好",
-            execution_preference="react",
         )
     ]
     done_events = [event for event in events if event.get("type") == "done"]

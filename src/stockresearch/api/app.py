@@ -21,7 +21,6 @@ from stockresearch.api.routes import (
     action_center,
     advisor,
     alerts,
-    announcements,
     briefing,
     chat,
     glossary,
@@ -30,7 +29,6 @@ from stockresearch.api.routes import (
     portfolio,
     predictions,
     research,
-    research_reports,
     risk,
     settings,
 )
@@ -222,8 +220,6 @@ def create_app() -> FastAPI:
     app.include_router(action_center.router, prefix="/api/v1")
     app.include_router(advisor.router, prefix="/api/v1")
     app.include_router(glossary.router, prefix="/api/v1")
-    app.include_router(announcements.router, prefix="/api/v1")
-    app.include_router(research_reports.router, prefix="/api/v1")
     app.include_router(predictions.router, prefix="/api/v1")
 
     if _WEB_DIST.is_dir():

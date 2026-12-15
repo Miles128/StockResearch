@@ -19,6 +19,7 @@ interface RiskPanelProps {
   loading: boolean;
   riskStream: StreamState;
   riskStatusMsg: string;
+  riskError: string | null;
   numLocale: string;
   appMode: AppMode;
   riskTolerance: RiskTolerance;
@@ -90,6 +91,7 @@ export function RiskPanel({
   loading,
   riskStream,
   riskStatusMsg,
+  riskError,
   numLocale,
   appMode,
   riskTolerance,
@@ -163,12 +165,17 @@ export function RiskPanel({
         <div className="risk-panel-title-row">
           <IconAlert className="ui-icon risk-panel-icon" size={18} />
           <h2 className="risk-panel-title">{t("center.risk")}</h2>
-          {risk && (
+          {risk && !riskError && (
             <span className={`risk-level-pill risk-level-${riskLevelColor(alertCount)}`}>
               {riskLevelLabel(alertCount, t)}
             </span>
           )}
         </div>
+        {riskError ? (
+          <p className="error">
+            {t("chat.analysisFailed")} · {riskError}
+          </p>
+        ) : null}
         {holdings.length > 0 && (
           <button
             type="button"
@@ -451,6 +458,9 @@ export function RiskPanel({
                   )}
                 </section>
               )}
+              {!hasQuantData && !loading ? (
+                <p className="risk-status-line muted">{t("risk.quantMissing")}</p>
+              ) : null}
             </>
           )}
 

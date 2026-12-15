@@ -143,18 +143,3 @@ async def compute_event_study(
         as_of=datetime.now(UTC).date().isoformat(),
         point_in_time=True,
     )
-
-
-async def compute_event_study_batch(
-    symbols: list[str],
-    *,
-    event_filter: str = "earnings",
-) -> list[EventStudyOut]:
-    """Run event study for up to 8 symbols (watchlist batch entry)."""
-    out: list[EventStudyOut] = []
-    for symbol in symbols[:8]:
-        sym = symbol.strip()
-        if len(sym) != 6 or not sym.isdigit():
-            continue
-        out.append(await compute_event_study(sym, event_filter=event_filter))
-    return out
